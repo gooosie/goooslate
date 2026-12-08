@@ -1,0 +1,24 @@
+name: Bug report / 问题反馈
+description: Report a reproducible extension issue. Do not include credentials or private content.
+body:
+  - type: markdown
+    attributes:
+      value: "Security issues: follow SECURITY.md. Never attach API keys, private messages or unredacted logs."
+  - type: input
+    id: version
+    attributes:
+      label: Extension and browser versions / 扩展与浏览器版本
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction / 复现步骤
+      description: Include a public example URL if possible, expected behavior and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Relevant settings / 相关配置
+      description: Protocol, model and display mode. Omit keys and private endpoint addresses.

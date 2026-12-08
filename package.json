@@ -1,0 +1,40 @@
+{
+  "name": "goooslate",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gooosie/goooslate.git"
+  },
+  "homepage": "https://github.com/gooosie/goooslate#readme",
+  "bugs": {
+    "url": "https://github.com/gooosie/goooslate/issues"
+  },
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0"
+  },
+  "type": "module",
+  "description": "Lightweight bilingual web translator Chrome extension with OpenAI & Anthropic API support",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "check": "npm run typecheck && npm test",
+    "check:release": "node scripts/check-release.mjs",
+    "package": "npm run check && npm run build && npm run check:release && node scripts/package.mjs",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/chrome": "^0.0.287",
+    "fflate": "0.8.4",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11",
+    "vitest": "^5.1.2"
+  }
+}

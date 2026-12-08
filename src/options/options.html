@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GoooSlate 设置</title>
+    <link rel="stylesheet" href="./options.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="page-header">
+        <div class="brand">
+          <img class="logo-img" src="./icons/icon.svg" width="40" height="40" alt="GoooSlate" />
+          <div>
+            <h1>GoooSlate 设置</h1>
+            <p class="subtitle">轻量双语网页翻译 · 自定义 API 直连</p>
+          </div>
+        </div>
+      </header>
+
+      <form id="settings-form" class="card-stack">
+        <!-- API Configuration -->
+        <section class="card">
+          <div class="card-header-row">
+            <h2>翻译 API 配置</h2>
+            <div class="quick-fill" aria-label="快捷填入常见服务商">
+              <span class="quick-fill-label">快捷填入：</span>
+              <div class="quick-fill-chips" id="quick-fill-chips"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label id="api-format-label">接口协议</label>
+            <div
+              class="segmented"
+              id="api-format-group"
+              role="radiogroup"
+              aria-labelledby="api-format-label"
+            >
+              <button
+                type="button"
+                class="seg-btn active"
+                data-format="openai"
+                role="radio"
+                aria-checked="true"
+              >
+                <span class="seg-title">OpenAI 兼容</span>
+                <span class="seg-sub">/chat/completions</span>
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                data-format="anthropic"
+                role="radio"
+                aria-checked="false"
+              >
+                <span class="seg-title">Anthropic 兼容</span>
+                <span class="seg-sub">/v1/messages</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="base-url">API Base URL</label>
+            <input
+              id="base-url"
+              type="url"
+              placeholder="https://api.deepseek.com"
+              required
+            />
+            <p class="hint" id="endpoint-preview"></p>
+          </div>
+
+          <div class="field">
+            <label for="model">模型名称 (Model)</label>
+            <input id="model" type="text" placeholder="deepseek-flash" required />
+          </div>
+
+          <div class="field">
+            <label for="api-key">API Key</label>
+            <div class="input-with-btn">
+              <input
+                id="api-key"
+                type="password"
+                placeholder="sk-..."
+                autocomplete="off"
+              />
+              <button type="button" class="secondary-btn" id="toggle-key-btn">显示</button>
+            </div>
+            <p class="hint" id="api-key-hint">密钥保存在此浏览器本地，请求时作为认证信息发送至你配置的接口；不经过开发者中转服务器。</p>
+          </div>
+
+          <p class="hint">开启翻译会将网页段落和自定义翻译要求发送至你配置的服务商；开启自动翻译后，此过程会在匹配的网站自动发生，内容可能包含邮件或私人通信。译文会缓存在本地，可在高级选项中清空。API Key 和缓存未由扩展额外加密。<a href="./privacy.html" target="_blank" rel="noopener">阅读隐私政策 / Privacy policy</a>。保存配置并主动开启翻译表示你同意上述处理；点击“测试连接”只会发送固定测试句。</p>
+
+          <div class="actions-row">
+            <button type="button" class="secondary-btn" id="test-btn">测试连接</button>
+            <span class="test-result" id="test-result"></span>
+          </div>
+        </section>
+
+        <!-- Translation Preferences -->
+        <section class="card">
+          <h2>翻译偏好</h2>
+
+          <label class="switch-row" for="auto-translate-all">
+            <span class="switch-text">
+              <span class="switch-title">打开外文网页自动开启翻译</span>
+              <span class="hint">自动向已配置接口发送匹配网页的段落；请在下方排除邮件、内网等敏感网站</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="auto-translate-all" />
+              <span class="switch-track">
+                <span class="switch-thumb"></span>
+              </span>
+            </span>
+          </label>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="target-lang">默认目标语言</label>
+              <select id="target-lang"></select>
+            </div>
+
+            <div class="field">
+              <label for="theme">默认译文样式</label>
+              <select id="theme"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="custom-prompt">自定义翻译要求（可选）</label>
+            <textarea
+              id="custom-prompt"
+              rows="2"
+              placeholder="例如：译文偏技术博客风格，保留英文专业术语，不要过于书面化。"
+            ></textarea>
+          </div>
+        </section>
+
+        <!-- Advanced & Site Rules -->
+        <details class="card">
+          <summary>高级选项（站点白黑名单 / 并发与分批 / 自定义规则 / 缓存）</summary>
+          <div class="details-body">
+            <div class="field" id="auto-domains-field">
+              <div class="label-row">
+                <label for="auto-domains">指定自动翻译域名（白名单，每行一个）</label>
+                <span class="status-pill" id="auto-domains-badge">当前生效</span>
+              </div>
+              <textarea
+                id="auto-domains"
+                rows="3"
+                placeholder="x.com&#10;news.ycombinator.com"
+              ></textarea>
+            </div>
+
+            <div class="field" id="excluded-domains-field">
+              <div class="label-row">
+                <label for="excluded-domains">不自动翻译的域名（排除列表，每行一个）</label>
+                <span class="status-pill" id="excluded-domains-badge">始终优先排除</span>
+              </div>
+              <textarea
+                id="excluded-domains"
+                rows="3"
+                placeholder="localhost&#10;internal.example.com"
+              ></textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="concurrency">并发请求数 (1-8)</label>
+                <input id="concurrency" type="number" min="1" max="8" value="3" />
+              </div>
+
+              <div class="field">
+                <label for="batch-max-items">单批最大段落数 (1-20)</label>
+                <input id="batch-max-items" type="number" min="1" max="20" value="10" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="custom-rules">自定义站点规则 JSON（优先于内置站点规则）</label>
+              <textarea
+                id="custom-rules"
+                rows="5"
+                placeholder='[{"name":"MySite","matches":["example.com"],"selectors":["article p"],"excludeSelectors":["code"],"insertMode":"after"}]'
+              ></textarea>
+              <p class="hint" id="rules-hint">留空则使用内置规则（已专门适配 X、YouTube、GitHub、Reddit、HN、Stack Overflow、Wikipedia、arXiv、Google、Gmail、Discord、Telegram、Bluesky）。</p>
+            </div>
+
+            <div class="actions-row">
+              <button type="button" class="secondary-btn" id="clear-cache-btn">清空本地翻译缓存</button>
+              <span class="hint" id="cache-stats"></span>
+            </div>
+          </div>
+        </details>
+
+        <div class="submit-bar">
+          <span class="save-toast" id="save-toast"></span>
+          <button type="submit" class="primary-btn" id="save-btn">保存设置</button>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="./options.ts"></script>
+  </body>
+</html>

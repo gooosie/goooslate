@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GoooSlate</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <div class="popup">
+      <!-- Header -->
+      <header class="header">
+        <div class="brand">
+          <img class="logo-img" src="./icons/icon.svg" width="32" height="32" alt="GoooSlate" />
+          <div class="brand-meta">
+            <div class="title-row">
+              <span class="title">GoooSlate</span>
+              <span class="rule-badge" id="rule-badge">通用</span>
+            </div>
+            <div class="domain-text" id="domain-label">检测当前页面...</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="open-options-btn"
+          title="打开设置"
+          aria-label="打开设置"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Alerts -->
+      <div class="banner banner-danger hidden" id="key-alert">
+        <div class="banner-body">
+          <span class="banner-dot"></span>
+          <span>尚未填写 API Key，配置后即可使用</span>
+        </div>
+        <button type="button" class="banner-action" id="alert-open-options">去配置</button>
+      </div>
+
+      <div class="banner banner-warn hidden" id="unsupported-alert">
+        <span id="unsupported-text">当前页面不支持注入翻译。</span>
+        <button type="button" class="banner-action hidden" id="reload-tab-btn">刷新页面</button>
+      </div>
+
+      <!-- Primary Action -->
+      <button type="button" class="hero-btn" id="toggle-btn">
+        <span class="hero-left">
+          <span class="status-dot" id="status-dot"></span>
+          <span class="hero-text">
+            <span id="toggle-btn-text">开启双语翻译</span>
+            <span class="hero-sub" id="toggle-btn-sub">点击或按快捷键切换</span>
+          </span>
+        </span>
+        <kbd class="kbd">Alt+T</kbd>
+      </button>
+
+      <!-- Display Mode Card -->
+      <section class="panel">
+        <div class="panel-block">
+          <div class="block-head">
+            <span class="block-label">显示模式</span>
+          </div>
+          <div class="segmented" id="mode-group" role="radiogroup" aria-label="显示模式">
+            <button type="button" data-mode="bilingual" class="seg-btn active">双语对照</button>
+            <button type="button" data-mode="target-only" class="seg-btn">仅译文</button>
+            <button type="button" data-mode="off" class="seg-btn">仅原文</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Preferences Card -->
+      <section class="panel">
+        <div class="setting-row">
+          <label class="row-label" for="target-lang">目标语言</label>
+          <div class="select-wrap">
+            <select id="target-lang" class="select"></select>
+            <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <label class="setting-row switch-row" for="auto-domain-checkbox">
+          <span class="row-text">
+            <span class="row-label">此网站自动翻译</span>
+            <span class="row-sub" id="auto-domain-sub">打开后自动开启双语对照</span>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="auto-domain-checkbox" />
+            <span class="switch-track">
+              <span class="switch-thumb"></span>
+            </span>
+          </span>
+        </label>
+      </section>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <button type="button" class="model-chip" id="model-chip" title="点击修改 API 与模型配置">
+          <span class="model-dot"></span>
+          <span class="model-name" id="model-label">deepseek-flash</span>
+        </button>
+        <span class="progress-text" id="status-text">就绪</span>
+      </footer>
+    </div>
+    <script type="module" src="./popup.ts"></script>
+  </body>
+</html>
