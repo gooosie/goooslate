@@ -118,11 +118,13 @@ export interface TranslationCandidate {
   text: string;
   insertMode: 'append' | 'after';
   inline: boolean;
+  recovery?: 'backup' | 'fallback';
 }
 
 export interface CandidateScanResult {
   candidates: TranslationCandidate[];
   shadowRoots: ShadowRoot[];
+  matchedElements: HTMLElement[];
 }
 
 const COMPACT_INLINE_TAGS = new Set(['TD', 'TH', 'DT', 'SUMMARY']);
@@ -219,7 +221,7 @@ function isEditableOrInsideEditable(el: Element): boolean {
   return false;
 }
 
-function matchesAnySelector(el: Element, selectors: string[], checkAncestors = true): boolean {
+export function matchesAnySelector(el: Element, selectors: string[], checkAncestors = true): boolean {
   for (const sel of selectors) {
     try {
       if (el.matches(sel)) return true;
@@ -333,6 +335,8 @@ export function extractCleanText(
     }
     if (SKIP_TAGS.has(tag)) return;
 
+    // An atomic comment can start with a bare text node followed by <p> blocks.
+    if (tag === 'P' && elem !== el && parts.length) parts.push('\n');
     for (const child of Array.from(elem.childNodes)) {
       visit(child);
     }
@@ -612,6 +616,10 @@ function findGenericContentRoots(doc: Document): HTMLElement[] {
   return doc.body ? [doc.body] : [];
 }
 
+export function ruleSelectors(rule: SiteRule): string[] {
+  return [...rule.selectors, ...(rule.backupSelectors ?? []), ...(rule.fallbackSelectors ?? [])];
+}
+
 /**
  * Find the nearest translatable anchor for an untracked text/element mutation
  * so incremental updates stay local without full-document rescans.
@@ -631,7 +639,7 @@ export function resolveLocalScanAnchor(
   if (startEl.closest(TRANSLATION_TAG)) return null;
 
   if (rule) {
-    for (const sel of rule.selectors) {
+    for (const sel of ruleSelectors(rule)) {
       try {
         const matched = startEl.closest<HTMLElement>(sel);
         if (matched) return matched;
@@ -652,24 +660,50 @@ export function resolveLocalScanAnchor(
 export function collectCandidatesWithScopes(
   root: Document | HTMLElement | ShadowRoot,
   targetLang: string,
-  rule: SiteRule | null
+  rule: SiteRule | null,
+  allowFallback = true
 ): CandidateScanResult {
   const candidates: TranslationCandidate[] = [];
   const collectedSet = new Set<HTMLElement>();
   const excludeSelectors = buildExcludeSelectorsForRule(rule);
 
   if (rule) {
+    if (rule.restricted) return { candidates, shadowRoots: [], matchedElements: [] };
     const atomicSelectors = rule.atomicBlockSelectors ?? [];
     const minLength = rule.minLength ?? 2;
 
     const { scopes, shadowRoots } = collectSearchScopes(root);
-    const rawMatched = querySelectorsAcrossScopes(root, scopes, rule.selectors);
-    const matchedElements = deduplicateMatchedElements(rawMatched, atomicSelectors);
+    // Check each region independently. An issue body must not mask a missing title.
+    // A filtered primary match still owns its subtree, including hidden/target-language
+    // text. Never substitute an ancestor of that match or re-scan its descendants.
+    const matchedElements = querySelectorsAcrossScopes(root, scopes, rule.selectors);
+    const recovery = new Map<HTMLElement, TranslationCandidate['recovery']>();
+    const supplement = (selectors: string[] | undefined, kind: 'backup' | 'fallback') => {
+      if (!selectors?.length) return;
+      const previous = new Set<Element>(matchedElements);
+      const parents = new Set<Element>();
+      for (const el of matchedElements) {
+        for (let p = getComposedParent(el); p && !parents.has(p); p = getComposedParent(p)) {
+          parents.add(p);
+        }
+      }
+      for (const el of querySelectorsAcrossScopes(root, scopes, selectors)) {
+        if (parents.has(el)) continue;
+        let p: Element | null = el;
+        while (p && !previous.has(p)) p = getComposedParent(p);
+        if (p) continue;
+        matchedElements.push(el);
+        recovery.set(el, kind);
+      }
+    };
+    supplement(rule.backupSelectors, 'backup');
+    if (allowFallback) supplement(rule.fallbackSelectors, 'fallback');
 
-    for (const el of matchedElements) {
+    for (const el of deduplicateMatchedElements(matchedElements, atomicSelectors)) {
       if (collectedSet.has(el)) continue;
       if (isSkippedElement(el, excludeSelectors)) continue;
 
+      const start = candidates.length;
       const isAtomic =
         atomicSelectors.length > 0 && matchesAnySelector(el, atomicSelectors, false);
 
@@ -698,9 +732,13 @@ export function collectCandidatesWithScopes(
           shadowRoots
         );
       }
+      const kind = recovery.get(el);
+      if (kind) {
+        for (let i = start; i < candidates.length; i++) candidates[i].recovery = kind;
+      }
     }
 
-    return { candidates, shadowRoots };
+    return { candidates, shadowRoots, matchedElements };
   }
 
   // Generic mode
@@ -723,7 +761,7 @@ export function collectCandidatesWithScopes(
     );
   }
 
-  return { candidates, shadowRoots };
+  return { candidates, shadowRoots, matchedElements: [] };
 }
 
 export function collectTranslationCandidates(

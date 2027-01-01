@@ -13,20 +13,16 @@
           <img class="logo-img" src="./icons/icon.svg" width="40" height="40" alt="GoooSlate" />
           <div>
             <h1>GoooSlate 设置</h1>
-            <p class="subtitle">轻量双语网页翻译 · 自定义 API 直连</p>
+            <p class="subtitle">轻量双语网页与字幕翻译 · 自定义 API 直连</p>
           </div>
         </div>
       </header>
 
-      <form id="settings-form" class="card-stack">
+      <form id="settings-form" class="card-stack" novalidate>
         <!-- API Configuration -->
         <section class="card">
           <div class="card-header-row">
             <h2>翻译 API 配置</h2>
-            <div class="quick-fill" aria-label="快捷填入常见服务商">
-              <span class="quick-fill-label">快捷填入：</span>
-              <div class="quick-fill-chips" id="quick-fill-chips"></div>
-            </div>
           </div>
 
           <div class="field">
@@ -65,7 +61,7 @@
             <input
               id="base-url"
               type="url"
-              placeholder="https://api.deepseek.com"
+              placeholder="https://api.example.com/v1"
               required
             />
             <p class="hint" id="endpoint-preview"></p>
@@ -73,7 +69,7 @@
 
           <div class="field">
             <label for="model">模型名称 (Model)</label>
-            <input id="model" type="text" placeholder="deepseek-flash" required />
+            <input id="model" type="text" placeholder="输入模型名称" required />
           </div>
 
           <div class="field">
@@ -85,52 +81,183 @@
                 placeholder="sk-..."
                 autocomplete="off"
               />
-              <button type="button" class="secondary-btn" id="toggle-key-btn">显示</button>
+              <button
+                type="button"
+                class="secondary-btn"
+                id="toggle-key-btn"
+                aria-pressed="false"
+                aria-label="显示 API Key"
+              >显示</button>
             </div>
-            <p class="hint" id="api-key-hint">密钥保存在此浏览器本地，请求时作为认证信息发送至你配置的接口；不经过开发者中转服务器。</p>
+            <p class="hint" id="api-key-hint">本地接口可留空，密钥仅保存在当前浏览器本地。</p>
           </div>
 
-          <p class="hint">开启翻译会将网页段落和自定义翻译要求发送至你配置的服务商；开启自动翻译后，此过程会在匹配的网站自动发生，内容可能包含邮件或私人通信。译文会缓存在本地，可在高级选项中清空。API Key 和缓存未由扩展额外加密。<a href="./privacy.html" target="_blank" rel="noopener">阅读隐私政策 / Privacy policy</a>。保存配置并主动开启翻译表示你同意上述处理；点击“测试连接”只会发送固定测试句。</p>
+          <div class="privacy-note">
+            <svg
+              class="privacy-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            <p class="privacy-text">
+              开启翻译时，网页段落、字幕和自定义翻译要求会直连你配置的接口，不经过第三方中转。
+              <a class="inline-link" href="./privacy.html" target="_blank" rel="noopener">阅读隐私政策 / Privacy policy</a>
+            </p>
+          </div>
 
           <div class="actions-row">
             <button type="button" class="secondary-btn" id="test-btn">测试连接</button>
-            <span class="test-result" id="test-result"></span>
+            <span class="test-result" id="test-result" role="status" aria-live="polite"></span>
           </div>
         </section>
 
         <!-- Translation Preferences -->
-        <section class="card">
-          <h2>翻译偏好</h2>
+        <section class="card preferences-card">
+          <div class="card-header-row">
+            <h2>翻译偏好</h2>
+          </div>
 
-          <label class="switch-row" for="auto-translate-all">
-            <span class="switch-text">
-              <span class="switch-title">打开外文网页自动开启翻译</span>
-              <span class="hint">自动向已配置接口发送匹配网页的段落；请在下方排除邮件、内网等敏感网站</span>
-            </span>
-            <span class="switch">
-              <input type="checkbox" id="auto-translate-all" />
-              <span class="switch-track">
-                <span class="switch-thumb"></span>
-              </span>
-            </span>
-          </label>
-
-          <div class="grid-2">
-            <div class="field">
-              <label for="target-lang">默认目标语言</label>
-              <select id="target-lang"></select>
+          <div class="pref-group">
+            <div class="pref-row pref-select-row">
+              <div class="switch-text">
+                <label class="switch-title" for="target-lang">默认目标语言</label>
+                <span class="hint">网页正文与字幕翻译的默认输出语言</span>
+              </div>
+              <div class="select-wrap">
+                <select id="target-lang" class="styled-select"></select>
+                <svg
+                  class="select-chevron"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </div>
             </div>
 
-            <div class="field">
-              <label for="theme">默认译文样式</label>
-              <select id="theme"></select>
+            <div class="pref-divider"></div>
+
+            <label class="pref-row switch-row" for="auto-translate-all">
+              <span class="switch-text">
+                <span class="switch-title">打开外文网页自动开启翻译</span>
+                <span class="hint">自动翻译匹配的外文网页段落；可在下方高级选项排除邮件、内网等敏感网站</span>
+              </span>
+              <span class="switch">
+                <input type="checkbox" id="auto-translate-all" />
+                <span class="switch-track">
+                  <span class="switch-thumb"></span>
+                </span>
+              </span>
+            </label>
+
+            <div class="pref-divider"></div>
+
+            <div class="pref-row pref-control-row">
+              <div class="switch-text">
+                <span class="switch-title" id="youtube-auto-mode-label">YouTube 自动字幕</span>
+                <span class="hint" id="youtube-auto-mode-hint">默认手动开启，可在观看 YouTube 时随时从弹窗开启</span>
+              </div>
+              <div
+                class="segmented segmented-compact segmented-3"
+                id="youtube-auto-mode-group"
+                role="radiogroup"
+                aria-labelledby="youtube-auto-mode-label"
+              >
+                <button
+                  type="button"
+                  class="seg-btn active"
+                  data-yt-mode="off"
+                  role="radio"
+                  aria-checked="true"
+                >
+                  关闭
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  data-yt-mode="bilingual"
+                  role="radio"
+                  aria-checked="false"
+                >
+                  双语
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  data-yt-mode="target-only"
+                  role="radio"
+                  aria-checked="false"
+                >
+                  仅译文
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field theme-section">
+            <div class="section-head">
+              <label id="theme-label" class="section-title">默认译文样式</label>
+              <span class="section-meta">仅作用于网页正文，不影响 YouTube 字幕样式</span>
+            </div>
+
+            <div
+              class="theme-grid"
+              id="theme-group"
+              role="radiogroup"
+              aria-labelledby="theme-label"
+            ></div>
+
+            <div class="theme-preview" aria-label="译文样式实时效果示意">
+              <div class="theme-preview-bar">
+                <span class="theme-preview-label">
+                  <span class="preview-dot" aria-hidden="true"></span>
+                  <span>效果示意</span>
+                </span>
+                <span class="theme-preview-meta">
+                  <span class="theme-preview-badge" id="theme-preview-badge"></span>
+                  <span class="theme-preview-lang" id="theme-preview-lang">简体中文</span>
+                </span>
+              </div>
+              <div class="theme-preview-body">
+                <p class="theme-preview-source" id="theme-preview-source">
+                  Reading foreign articles works best when translations blend naturally into the layout.
+                </p>
+                <div
+                  class="theme-preview-translation"
+                  id="theme-preview-translation"
+                  data-theme="subtle"
+                >
+                  <span class="theme-preview-inner" id="theme-preview-target">
+                    阅读外文文章时，最舒适的译文应当自然融入页面排版，既能随时对照，也不会打断阅读节奏。
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
           <div class="field">
-            <label for="custom-prompt">自定义翻译要求（可选）</label>
+            <div class="section-head">
+              <label for="custom-prompt" class="section-title">自定义翻译要求</label>
+              <span class="optional-pill">可选</span>
+            </div>
             <textarea
               id="custom-prompt"
+              class="prose-textarea"
               rows="2"
               placeholder="例如：译文偏技术博客风格，保留英文专业术语，不要过于书面化。"
             ></textarea>
@@ -138,8 +265,27 @@
         </section>
 
         <!-- Advanced & Site Rules -->
-        <details class="card">
-          <summary>高级选项（站点白黑名单 / 并发与分批 / 自定义规则 / 缓存）</summary>
+        <details class="card details-card">
+          <summary class="details-summary">
+            <span class="details-summary-text">
+              <span class="details-title">高级选项</span>
+              <span class="details-sub">站点白黑名单 · 并发与分批 · 自定义规则 · 缓存</span>
+            </span>
+            <svg
+              class="details-chevron"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
           <div class="details-body">
             <div class="field" id="auto-domains-field">
               <div class="label-row">
@@ -184,7 +330,7 @@
                 rows="5"
                 placeholder='[{"name":"MySite","matches":["example.com"],"selectors":["article p"],"excludeSelectors":["code"],"insertMode":"after"}]'
               ></textarea>
-              <p class="hint" id="rules-hint">留空则使用内置规则（已专门适配 X、YouTube、GitHub、Reddit、HN、Stack Overflow、Wikipedia、arXiv、Google、Gmail、Discord、Telegram、Bluesky）。</p>
+              <p class="hint" id="rules-hint">留空则使用内置站点规则。</p>
             </div>
 
             <div class="actions-row">
@@ -194,8 +340,11 @@
           </div>
         </details>
 
-        <div class="submit-bar">
-          <span class="save-toast" id="save-toast"></span>
+        <div class="submit-bar" id="submit-bar">
+          <div class="submit-bar-status">
+            <span class="save-toast" id="save-toast" role="status" aria-live="polite"></span>
+            <span class="save-hint" id="save-hint">修改后点击保存，或按 Ctrl+S</span>
+          </div>
           <button type="submit" class="primary-btn" id="save-btn">保存设置</button>
         </div>
       </form>

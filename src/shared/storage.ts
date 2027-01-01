@@ -5,6 +5,7 @@ import type {
   ExtensionSettings,
   PublicSettings,
   RuntimeMessage,
+  SubtitleDisplayMode,
   TranslationTheme,
 } from './types';
 
@@ -17,6 +18,10 @@ function normalizeTheme(theme: unknown): TranslationTheme {
   return typeof theme === 'string' && VALID_THEMES.has(theme)
     ? (theme as TranslationTheme)
     : DEFAULT_SETTINGS.theme;
+}
+
+function normalizeSubtitleMode(mode: unknown): SubtitleDisplayMode {
+  return mode === 'target-only' ? 'target-only' : 'bilingual';
 }
 
 export function getUrlOriginKey(baseUrl: string): string | null {
@@ -56,6 +61,8 @@ export function toPublicSettings(settings: ExtensionSettings): PublicSettings {
     autoTranslateAll: settings.autoTranslateAll,
     autoTranslateDomains: settings.autoTranslateDomains,
     excludedDomains: settings.excludedDomains,
+    autoStartYouTubeSubtitles: Boolean(settings.autoStartYouTubeSubtitles),
+    youtubeSubtitleMode: normalizeSubtitleMode(settings.youtubeSubtitleMode),
     customSiteRulesJson: settings.customSiteRulesJson,
   };
 }
@@ -67,6 +74,8 @@ export async function getSettings(): Promise<ExtensionSettings> {
     ...DEFAULT_SETTINGS,
     ...(stored ?? {}),
     theme: normalizeTheme(stored?.theme),
+    autoStartYouTubeSubtitles: Boolean(stored?.autoStartYouTubeSubtitles),
+    youtubeSubtitleMode: normalizeSubtitleMode(stored?.youtubeSubtitleMode),
     apiKeysByOrigin:
       stored?.apiKeysByOrigin && typeof stored.apiKeysByOrigin === 'object'
         ? { ...stored.apiKeysByOrigin }
@@ -95,6 +104,8 @@ export function applySettingsPatchSerialized(
       ...partial,
     };
     next.theme = normalizeTheme(next.theme);
+    next.autoStartYouTubeSubtitles = Boolean(next.autoStartYouTubeSubtitles);
+    next.youtubeSubtitleMode = normalizeSubtitleMode(next.youtubeSubtitleMode);
 
     const originKey = getUrlOriginKey(next.baseUrl);
     const keysMap = {
@@ -180,6 +191,8 @@ export function onSettingsChanged(
       ...DEFAULT_SETTINGS,
       ...(raw ?? {}),
       theme: normalizeTheme(raw?.theme),
+      autoStartYouTubeSubtitles: Boolean(raw?.autoStartYouTubeSubtitles),
+      youtubeSubtitleMode: normalizeSubtitleMode(raw?.youtubeSubtitleMode),
       apiKeysByOrigin:
         raw?.apiKeysByOrigin && typeof raw.apiKeysByOrigin === 'object'
           ? { ...raw.apiKeysByOrigin }

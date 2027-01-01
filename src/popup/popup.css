@@ -125,6 +125,8 @@ input:focus-visible + .switch-track {
 }
 
 .rule-badge {
+  border: 0;
+  font-family: inherit;
   font-size: 10.5px;
   font-weight: 600;
   padding: 1px 6px;
@@ -133,6 +135,9 @@ input:focus-visible + .switch-track {
   color: var(--accent);
   white-space: nowrap;
 }
+
+.rule-badge:enabled { cursor: pointer; }
+.rule-badge:enabled:hover { text-decoration: underline; }
 
 .domain-text {
   font-size: 11.5px;
@@ -231,6 +236,10 @@ input:focus-visible + .switch-track {
 }
 
 /* Hero Action Button */
+.hero-action {
+  position: relative;
+}
+
 .hero-btn {
   width: 100%;
   padding: 11px 13px;
@@ -276,6 +285,7 @@ input:focus-visible + .switch-track {
 
 .hero-left {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   text-align: left;
@@ -311,6 +321,8 @@ input:focus-visible + .switch-track {
 
 .hero-text {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: 1px;
 }
@@ -340,12 +352,37 @@ input:focus-visible + .switch-track {
   background: rgba(255, 255, 255, 0.18);
   color: inherit;
   flex-shrink: 0;
+  max-width: 46%;
+  overflow-wrap: anywhere;
 }
 
 .hero-btn.is-active .kbd {
   background: var(--surface);
   color: var(--muted);
   border: 1px solid var(--border);
+}
+
+.hero-btn.no-shortcut {
+  padding-right: 96px;
+}
+
+.shortcut-btn {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shortcut-btn:hover {
+  background: var(--surface-hover);
 }
 
 /* Panels */
@@ -373,12 +410,134 @@ input:focus-visible + .switch-track {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .block-label {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--muted);
+}
+
+.subtitle-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.subtitle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.45;
+  flex-shrink: 0;
+  transition: background 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+#subtitles-panel[data-state='active'] {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+#subtitles-panel[data-state='active'] .subtitle-dot {
+  background: var(--emerald);
+  opacity: 1;
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.2);
+}
+
+#subtitles-panel[data-state='busy'] .subtitle-dot {
+  background: var(--accent);
+  opacity: 1;
+  animation: dot-pulse 1.2s ease-in-out infinite;
+}
+
+#subtitles-panel[data-state='warn'] {
+  border-color: var(--warn-border);
+}
+
+#subtitles-panel[data-state='warn'] .subtitle-dot {
+  background: var(--warn-text);
+  opacity: 1;
+}
+
+#subtitles-panel[data-state='error'] {
+  border-color: var(--danger-border);
+}
+
+#subtitles-panel[data-state='error'] .subtitle-dot {
+  background: var(--danger-text);
+  opacity: 1;
+}
+
+.subtitle-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.subtitle-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.subtitle-status {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.subtitle-status[data-tone='warn'] {
+  color: var(--warn-text);
+}
+
+.subtitle-status[data-tone='error'] {
+  color: var(--danger-text);
+}
+
+.inline-action {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.inline-action:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-border);
+}
+
+#subtitles-panel[data-state='error'] .inline-action {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+#subtitles-panel[data-state='warn'] .inline-action {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-btn.is-busy .status-dot,
+  #subtitles-panel[data-state='busy'] .subtitle-dot {
+    animation: none;
+  }
 }
 
 /* Segmented Control */
@@ -394,7 +553,7 @@ input:focus-visible + .switch-track {
 .seg-btn {
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
   padding: 6px 4px;
@@ -419,6 +578,13 @@ input:focus-visible + .switch-track {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 
+@media (prefers-color-scheme: dark) {
+  .seg-btn.active {
+    background: var(--surface-hover);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(248, 250, 252, 0.08);
+  }
+}
+
 /* Setting Rows */
 .setting-row {
   padding: 10px 12px;
@@ -426,6 +592,10 @@ input:focus-visible + .switch-track {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.compact-row {
+  padding: 8px 12px;
 }
 
 .row-text {

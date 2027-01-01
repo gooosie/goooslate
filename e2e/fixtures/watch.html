@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>First Light in the Alps</title>
+<style>
+  body { margin:0; background:#132337; color:white; font:500 16px "Segoe UI",sans-serif }
+  #movie_player, video, canvas { position:absolute; inset:0; width:100%; height:100% }
+  header { position:absolute; inset:0 0 auto; padding:24px 30px 74px; font-size:23px;
+    background:linear-gradient(#07122099, transparent); text-shadow:0 1px 5px #24324b66 }
+  footer { position:absolute; inset:auto 0 0; padding:94px 24px 20px;
+    background:linear-gradient(transparent,#040810e6) }
+  .progress { height:4px; margin:0 0 17px;
+    background:linear-gradient(to right,#ff283f 30.16%,#ffffff9c 30.16% 44%,#ffffff50 44%) }
+  .progress::after { content:""; position:absolute; left:30.9%; width:12px; height:12px;
+    margin:-4px 0 0 -6px; border-radius:50%; background:#ff283f }
+  .controls { display:flex; align-items:center; padding:0 8px; gap:23px }
+  .controls svg:last-child { margin-left:auto }
+  #popup-preview { position:absolute; top:22px; right:28px; z-index:50;
+    border-radius:15px; box-shadow:0 16px 50px #06162660,0 2px 9px #06162633 }
+</style>
+<div id="movie_player">
+  <video></video>
+  <canvas width="1280" height="800"></canvas>
+  <header>First Light in the Alps</header>
+  <footer>
+    <div class="progress"></div>
+    <div class="controls">
+      <svg width="112" height="24" fill="white">
+        <path d="M4 3v18l15-9zM48 4v16l11-8zM60 4h3v16h-3zM91 9h4l6-5v16l-6-5h-4z"/>
+        <path d="M104 8q4 4 0 8M107 5q7 7 0 14" stroke="white" stroke-width="2" fill="none"/>
+      </svg>
+      1:16 / 4:12
+      <svg width="150" height="24" fill="none" stroke="white" stroke-width="2">
+        <rect x="2" y="4" width="24" height="16" rx="3"/>
+        <path d="M6 11h5m2 0h8M6 15h9m2 0h5M132 9V4h6m4 0h6v5m0 6v5h-6m-4 0h-6v-5"/>
+        <circle cx="59" cy="12" r="8" stroke-width="4" stroke-dasharray="4 2.28"/>
+        <circle cx="59" cy="12" r="3"/>
+        <rect x="88" y="5" width="24" height="14" rx="1"/>
+      </svg>
+    </div>
+  </footer>
+</div>
+<script type="application/json">{"captionTracks":[{"baseUrl":"/api/timedtext?v=alps&kind=asr&lang=en"}]}</script>
+<script>
+  document.querySelector('video').currentTime = 76;
+  // Original, deterministic landscape for the local player fixture. No remote assets.
+  const ctx = document.querySelector('canvas').getContext('2d');
+  let seed = 1839;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  function gradient(y, bottom, colors) {
+    const g = ctx.createLinearGradient(0,y,0,bottom);
+    colors.forEach((c,i) => g.addColorStop(i/(colors.length-1),c));
+    return g;
+  }
+  function poly(color, points) {
+    ctx.beginPath();
+    for (const [x,y] of points) ctx.lineTo(x,y);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function ridge(points, roughness) {
+    const out = [];
+    function split([x,y],[u,v],r) {
+      if (u-x < 2) { out.push([x,y]); return; }
+      const mid = [(x+u)/2,(y+v)/2+(random()-.5)*r];
+      split([x,y],mid,r*.63);
+      split(mid,[u,v],r*.63);
+    }
+    for (let i=1;i<points.length;i++) split(points[i-1],points[i],roughness);
+    return [...out,points.at(-1)];
+  }
+  ctx.fillStyle = gradient(0,425,['#6588ac','#e6b7ae','#ffd6a0','#f8a177']);
+  ctx.fillRect(0,0,1280,800);
+  const light = ctx.createRadialGradient(281,250,46,281,250,318);
+  light.addColorStop(0,'#ffedaf'); light.addColorStop(1,'#ffbb7300');
+  ctx.fillStyle = light; ctx.fillRect(0,0,1280,600);
+  ctx.fillStyle = '#fffde4'; ctx.beginPath(); ctx.arc(281,250,51,0,Math.PI*2); ctx.fill();
+  for (let i=0;i<24;i++) {
+    const x=random()*1350-200, y=70+random()*210, w=60+random()*310;
+    poly('#fff1cf49',ridge([[x,y],[x+.35*w,y-random()*8],[x+w,y-4]],6));
+  }
+  function layer(top, color, end=800) {
+    poly(color,[[0,end], ...top, [1280,end]]);
+  }
+  layer(ridge([[0,233],[140,288],[260,344],[403,246],[486,299],[693,253],[960,280],[1280,176]],55),
+    gradient(199,416,['#c47f79','#ffd6a0']));
+  const summit = ridge([[0,377],[156,316],[252,380],[386,312],[430,279],[478,299],[591,169],
+    [622,197],[663,185],[763,335],[805,291],[888,367],[1150,213],[1280,292]],36);
+  layer(summit,gradient(183,490,['#384869','#69678a','#f0aba0']));
+  ctx.save(); ctx.clip();
+  for (let i=0;i<summit.length-8;i+=5) {
+    const [x,y] = summit[i], [x2,y2] = summit[i+6];
+    const lit = y > y2;
+    const len = (lit ? 45 : 15) + random()*(lit ? 115 : 65);
+    poly(lit ? '#ffb1819e' : '#172d553b',[[x,y-12],[x2+5,y2-8],[x-len*.36,y+len*.69],[x-len*.25,y+len*.42],[x-len*.84,y+len]]);
+    const snow = Math.max(0,(326-y)*(.1+random()*.43));
+    poly(lit ? '#fff0ce' : '#adc0d6',[[x,y-8],[x2,y2-3],[x-snow*.15,y+snow*.53],[x-snow*.1,y+snow*.25],[x-snow*.7,y+snow]]);
+  }
+  ctx.restore();
+  layer(ridge([[0,311],[185,371],[330,425],[557,367],[735,327],[898,387],[1280,292]],36),
+    gradient(320,526,['#55577b','#b999a2','#ffd4ad']));
+  function forest(points, color, height, floor) {
+    const top = ridge(points,15);
+    layer(top,color,floor);
+    for (const [x,y] of top) {
+      const h=(.08+random()**3)*height;
+      for (let n=1;n<=6;n++) {
+        const w=h*(.029+n*.021)*(.8+random()*.35), dy=y-h+n*h*.18;
+        poly(color,[[x-w,dy],[x,dy-h*.36],[x+w,dy],[x,dy-h*.04]]);
+      }
+    }
+  }
+  forest([[0,338],[159,408],[391,462],[550,494],[832,431],[1100,402],[1280,361]],
+    gradient(335,535,['#2d4766','#7c8195','#f1c6ae']),23,545);
+  forest([[0,401],[157,440],[344,503],[492,539],[627,525],[842,457],[1280,346]],
+    gradient(360,552,['#13344e','#41627a','#9f9caa']),35,545);
+  ctx.fillStyle = gradient(540,800,['#fbd4b1','#7192a1','#173452']);
+  ctx.fillRect(0,540,1280,260);
+  for (let i=0;i<1900;i++) {
+    ctx.fillStyle = random()>.5 ? '#fff4d834' : '#22386022';
+    ctx.fillRect(random()*1280,540+random()*260,random()*62,random()*1.7);
+  }
+  forest([[0,421],[89,504],[233,561],[392,592],[560,641],[803,586],[1001,483],[1280,367]],
+    gradient(386,744,['#143549','#1b384b','#0d2336']),72,800);
+  forest([[0,501],[125,641],[342,709],[545,760],[865,684],[1280,514]],'#0b2132',148,800);
+  for (const [x,y,r] of [[374,185,1],[425,153,.76],[446,185,.5],[340,163,.46]]) {
+    ctx.save();ctx.translate(x,y);ctx.scale(r,r);
+    ctx.fillStyle='#344159';ctx.fill(new Path2D('M-19 -6 Q-7 -6 0 0 Q5 -7 16 -9 Q6 -5 1 4 L-2 3 Q-8 -3 -19 -6'));ctx.restore();
+  }
+</script>
+</html>

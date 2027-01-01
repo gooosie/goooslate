@@ -16,21 +16,41 @@ npm audit --audit-level=high
 
 npm run package runs type checking, unit tests, the production build, release validation and ZIP packaging. Browser tests run separately because they require the Chromium download. Both CI workflows run them before uploading an archive.
 
-Outputs for version 0.1.0:
+Packaging produces three files under `release/`. `VERSION` comes from `package.json`.
 
-- release/goooslate-0.1.0.zip — manifest.json is at the ZIP root, ready to extract/load or submit to a store.
-- release/goooslate-0.1.0.zip.sha256 — SHA-256 integrity checksum.
-- release/goooslate-0.1.0-checks.json — artifact validation results and checksum. Test results are reported by the test runners and are not implied by this JSON.
+- `goooslate-VERSION.zip` — extension with `manifest.json` at the archive root.
+- `goooslate-VERSION.zip.sha256` — SHA-256 checksum.
+- `goooslate-VERSION-checks.json` — artifact validation results and checksum. Test runners report their results separately.
+
+To verify the archive and run the browser tests against its contents in PowerShell, use the following after packaging.
+
+```powershell
+$version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+$zip = "release/goooslate-$version.zip"
+$expected = ((Get-Content -Raw "$zip.sha256") -split '\s+')[0]
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $expected) { throw 'Checksum mismatch' }
+$folder = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+Expand-Archive -LiteralPath $zip -DestinationPath $folder
+$previous = $env:EXTENSION_UNPACKED_PATH
+try {
+  $env:EXTENSION_UNPACKED_PATH = $folder
+  npm run test:browser
+  if ($LASTEXITCODE -ne 0) { throw 'Browser tests failed' }
+} finally {
+  $env:EXTENSION_UNPACKED_PATH = $previous
+}
+```
 
 The archive uses sorted file names and fixed ZIP timestamps. Packaging verifies every extracted byte against dist/. The allowlist rejects unexpected files, and validation checks versions, entry points, local HTML assets, bundled licenses and privacy policy, and common secret/personal-path patterns. Automated scanning cannot establish that arbitrary data is nonsensitive; review the source and archive before upload.
 
 ## Version and source preparation
 
 1. Update package.json and public/manifest.json to the same three-part numeric version. Use npm install --package-lock-only --ignore-scripts to synchronize lockfile metadata. Chrome version components must fit its supported range and updates must increase the version.
-2. Write the corresponding CHANGELOG.md entry. Record data-handling changes in PRIVACY.md; the build generates privacy.html from it.
-3. Check the current official model catalogs and deprecations. Presets are conveniences; changing a model can also require changing request parameters. Use a throwaway test key for any live checks and revoke it afterward. Do not put keys into source files or GitHub Actions secrets merely for unit/browser tests; those use local mocks.
+2. Summarize changes since the last public release in Chinese and English in [CHANGELOG.md](../CHANGELOG.md). Record data-handling changes in [PRIVACY.md](../PRIVACY.md). The build generates `privacy.html` from it.
+3. Check the current default model and request parameters against the provider's official documentation. Unit and browser checks use local mocks and require no API keys.
 4. Review git status, the exact staged diff, ignore rules, source and generated archive. On a new repository, create the initial commit after this review. Before later releases, also inspect history for accidentally committed secrets; revoke any exposed keys.
-5. Run the checks above in a clean checkout and manually smoke-test the target browsers and representative public sites. The automated Chromium tests do not establish Chrome Web Store approval, Edge compatibility or live-provider availability for a particular account.
+5. Run the checks above in a clean checkout with `RELEASE_TAG=vVERSION`. To test the packaged ZIP directly, extract it and run `npm run test:browser` with `EXTENSION_UNPACKED_PATH` pointing to the extracted folder.
+6. Manually smoke-test the target browsers and representative public sites. Automated Chromium tests cannot establish Chrome Web Store approval, Edge compatibility or live-provider availability for a particular account.
 
 ## GitHub release
 
@@ -38,7 +58,7 @@ Connect the local repository to the intended remote, enable GitHub Actions and e
 
 After reviewing and committing a release, create an annotated vVERSION tag matching package.json. Push only when the owner authorizes publication. A pushed v* tag runs .github/workflows/release.yml; a mismatched version fails validation. The workflow only uploads a build artifact to the Actions run: it does not create a GitHub Release or submit to a browser store.
 
-Create a GitHub Release from the reviewed tag, paste the changelog entry and attach the ZIP, checksum and check report. Verify downloaded checksums and installation from the extracted ZIP before marking it public. Do not upload node_modules/, the entire working directory, source maps, local settings or test browser profiles.
+Create a GitHub Release from the reviewed tag. Copy the version's changelog entry into the release editor and link to the installation instructions and privacy policy at that tag. Attach only the matching ZIP, checksum and check report. Verify the downloaded checksum and installation from the extracted ZIP before making the release public.
 
 ## Chrome Web Store / Edge Add-ons
 

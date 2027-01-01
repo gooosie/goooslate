@@ -249,27 +249,30 @@ describe('Round 3/4 Suite 3 (T4): ShadowRoot lifecycle cleanup on unmount', () =
       toPublicSettings({ ...DEFAULT_SETTINGS, apiKey: 'sk-test' })
     );
     translator.start();
-    await new Promise((r) => setTimeout(r, 140));
-    expect(translator.getObservedShadowRootCount()).toBe(3);
+    await vi.waitFor(() => {
+      expect(translator.getObservedShadowRootCount()).toBe(3);
+      expect(translator.getState().translatedCount).toBe(3);
+    });
 
     // Unmount h1 and h2
     h1.host.remove();
     h2.host.remove();
-    await new Promise((r) => setTimeout(r, 380));
-    expect(translator.getObservedShadowRootCount()).toBe(1);
-    expect(translator.getState().translatedCount).toBe(1);
+    await vi.waitFor(() => {
+      expect(translator.getObservedShadowRootCount()).toBe(1);
+      expect(translator.getState().translatedCount).toBe(1);
+    }, { timeout: 3000 });
 
     // Remaining connected ShadowRoot h3 still observes dynamic updates
     const p3 = h3.sr.querySelector('p')!;
     p3.firstChild!.nodeValue = 'Updated third shadow item text!';
-    await new Promise((r) => setTimeout(r, 380));
-    expect(h3.sr.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:Updated third shadow item text!'
-    );
+    await vi.waitFor(() => {
+      expect(h3.sr.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:Updated third shadow item text!'
+      );
+    }, { timeout: 3000 });
 
     h3.host.remove();
-    await new Promise((r) => setTimeout(r, 380));
-    expect(translator.getObservedShadowRootCount()).toBe(0);
+    await vi.waitFor(() => expect(translator.getObservedShadowRootCount()).toBe(0), { timeout: 3000 });
 
     translator.stop(true);
   });
@@ -374,6 +377,27 @@ describe('Round 3/4 Suite 5 (T6, T7 & A3): Page language consistency & SPA route
     expect(detectPageLanguageState(document, 'zh-CN', false)).toBe('target');
   });
 
+  it('stops an automatic page session on exclusion and permits an explicit manual start', () => {
+    document.body.innerHTML = '<article><p>This English article has enough text for an automatic translation when opening the page.</p></article>';
+    const auto = toPublicSettings({ ...DEFAULT_SETTINGS, apiKey: 'test', autoTranslateAll: true });
+    const excluded = { ...auto, excludedDomains: ['*'] };
+    const translator = new PageTranslator(auto);
+    const controller = new AutoStartController(translator, auto);
+    try {
+      controller.tryAutoStart(auto);
+      expect(translator.getState().active).toBe(true);
+      controller.setSettings(excluded);
+      controller.tryAutoStart(excluded);
+      expect(translator.getState().active).toBe(false);
+      translator.start();
+      controller.setSettings(excluded);
+      expect(translator.getState().active).toBe(true);
+    } finally {
+      controller.dispose();
+      translator.stop(true);
+    }
+  });
+
   it('T7: auto-starts when SPA pushState renders a loading indicator first and async English prose arrives later', async () => {
     const sendMessageMock = vi.fn().mockImplementation(async (msg: { items: { id: string; text: string }[] }) => ({
       ok: true,
@@ -419,10 +443,11 @@ describe('Round 3/4 Suite 5 (T6, T7 & A3): Page language consistency & SPA route
       </main>
     `;
 
-    await new Promise((r) => setTimeout(r, 220));
-    expect(translator.getState().active).toBe(true);
-    expect(translator.getState().skippedReason).toBeUndefined();
-    expect(sendMessageMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(translator.getState().active).toBe(true);
+      expect(translator.getState().skippedReason).toBeUndefined();
+      expect(sendMessageMock).toHaveBeenCalledTimes(1);
+    }, { timeout: 3000 });
 
     controller.dispose();
     translator.stop(true);
@@ -462,13 +487,14 @@ describe('Round 3/4 Suite 5 (T6, T7 & A3): Page language consistency & SPA route
     p.firstChild!.nodeValue =
       'This English article was rendered by mutating only the existing text node after pushState.';
 
-    await new Promise((r) => setTimeout(r, 240));
-    expect(translator.getState().active).toBe(true);
-    expect(translator.getState().skippedReason).toBeUndefined();
-    expect(sendMessageMock).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:This English article was rendered by mutating only the existing text node after pushState.'
-    );
+    await vi.waitFor(() => {
+      expect(translator.getState().active).toBe(true);
+      expect(translator.getState().skippedReason).toBeUndefined();
+      expect(sendMessageMock).toHaveBeenCalledTimes(1);
+      expect(document.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:This English article was rendered by mutating only the existing text node after pushState.'
+      );
+    }, { timeout: 3000 });
 
     controller.dispose();
     translator.stop(true);

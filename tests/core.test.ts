@@ -267,6 +267,54 @@ describe('site rules and DOM walker (X / Twitter + Generic)', () => {
     expect(clampedCandidate!.element.hasAttribute('data-goooslate-unclamp')).toBe(false);
   });
 
+  it('collects arXiv HTML paper prose without navigation, metadata, equations or references', () => {
+    document.body.innerHTML = `
+      <nav class="ltx_TOC"><p class="ltx_p">Navigation outside the paper</p></nav>
+      <article class="ltx_document">
+        <h1 class="ltx_title ltx_title_document">Learning from measurements</h1>
+        <div class="ltx_authors"><p class="ltx_p">Author affiliations</p></div>
+        <div class="ltx_abstract"><p class="ltx_p">We study noisy data.</p></div>
+        <section class="ltx_section">
+          <h2 class="ltx_title"><span class="ltx_tag">1 </span>Introduction</h2>
+          <div class="ltx_para">
+            <p class="ltx_p">The <em>first</em> experiment uses a small sample.</p>
+            <p class="ltx_p" translate="no">Do not send this paragraph.</p>
+          </div>
+          <figure><figcaption class="ltx_caption">A comparison of the results.</figcaption></figure>
+          <div class="ltx_equation"><p class="ltx_p">Standalone equation</p></div>
+          <div class="ltx_listing"><p class="ltx_p">Source code listing</p></div>
+        </section>
+        <section class="ltx_bibliography"><h2 class="ltx_title">References</h2>
+          <p class="ltx_p">Paper cited in the text</p>
+        </section>
+        <section class="ltx_appendix"><blockquote class="ltx_quote">
+          <p class="ltx_p">Additional experiments are included here.</p>
+        </blockquote></section>
+      </article>`;
+
+    const candidates = collectTranslationCandidates(document, 'zh-CN', matchSiteRule('arxiv.org'));
+    expect(candidates.map(c => c.text)).toEqual([
+      'Learning from measurements',
+      'We study noisy data.',
+      '1 Introduction',
+      'The first experiment uses a small sample.',
+      'A comparison of the results.',
+      'Additional experiments are included here.',
+    ]);
+  });
+
+  it('keeps supporting arXiv abstract and listing pages', () => {
+    document.body.innerHTML = `
+      <h1 class="title"><span class="descriptor">Title:</span>Estimating distances</h1>
+      <blockquote class="abstract"><span class="descriptor">Abstract:</span>We compare two methods.</blockquote>
+      <div class="list-title">Another paper title</div>
+      <div class="list-comments">Accepted at the annual meeting</div>`;
+    const candidates = collectTranslationCandidates(document, 'zh-CN', matchSiteRule('arxiv.org'));
+    expect(candidates.map(c => c.text)).toEqual([
+      'Estimating distances', 'We compare two methods.', 'Another paper title', 'Accepted at the annual meeting',
+    ]);
+  });
+
   it('matches built-in rules for popular sites', () => {
     expect(matchSiteRule('www.youtube.com')?.name).toBe('YouTube');
     expect(matchSiteRule('stackoverflow.com')?.name).toBe('Stack Overflow');

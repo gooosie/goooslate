@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./public/icons/icon.svg" alt="GoooSlate Logo" width="72" height="72" />
   <h1>GoooSlate</h1>
-  <p><strong>Lightweight bilingual web translator extension · Bring your own API</strong></p>
+  <p><strong>Lightweight bilingual web & YouTube subtitle translator · Bring your own API</strong></p>
   <p>
     <a href="./README.md">简体中文</a> | <strong>English</strong>
   </p>
@@ -11,64 +11,65 @@
   <img src="./docs/preview.png" alt="GoooSlate bilingual web translation preview" width="100%" />
 </p>
 
-GoooSlate is a lightweight, clean Chrome extension for bilingual web reading. No accounts, no third-party relay servers—just connect your own LLM API (or local Ollama) and start translating.
+GoooSlate is a lightweight, clean browser extension for bilingual web reading and YouTube subtitles. Connect your own LLM API or locally hosted model directly—no accounts, no relay servers, no ads.
 
-## Highlights
+## Features
 
-- **Bring Your Own API**: Works with any **OpenAI-compatible** or **Anthropic-compatible** endpoint, with one-click quick-fill for DeepSeek, OpenAI, Claude, and local Ollama.
-- **Clean Bilingual Reading**: Switch effortlessly between **Bilingual**, **Target-only**, and **Original-only** modes, with 4 visual styles and automatic light/dark mode support.
-- **Ready for Popular Sites**: Tuned for X (Twitter), YouTube, GitHub, Reddit, Hacker News, Stack Overflow, Wikipedia, arXiv, Gmail, Google Search, Discord, Telegram, and Bluesky—automatically skipping code blocks and input fields.
-- **Fast & Token-Friendly**: Translates paragraphs in and near the viewport, skips text already in your target language, and caches translations locally to avoid redundant requests.
-- **Control Your Data**: Keys and caches are stored locally. Page paragraphs, custom instructions and authentication information go directly to your configured provider. No developer-operated relay, advertising or telemetry. Read the [privacy policy](./PRIVACY.md).
+- **Bring Your Own API**: Works with OpenAI-compatible and Anthropic-compatible APIs, whether cloud-hosted, relayed, or running locally.
+- **Bilingual Web Reading**: Switch between Bilingual, Target-only, and Original-only views with 4 visual styles, automatic light/dark mode, and automatic skipping of code blocks and input fields.
+- **YouTube Bilingual Subtitles**: Enable bilingual or translation-only subtitles on desktop watch pages, following seeking, playback speed, and fullscreen.
+- **On-Demand & Cached Locally**: Translates visible paragraphs and upcoming subtitles on demand, skips text already in your target language, and caches results locally.
+- **Multilingual & Customizable**: Supports 8 target languages (Chinese, English, Japanese, Korean, French, German, Spanish), with custom style prompts and site rules.
 
-## Installation & Quick Start
+<p align="center">
+  <img src="./docs/store/youtube.png" alt="GoooSlate YouTube bilingual subtitles preview" width="100%" />
+</p>
 
-Download `goooslate-VERSION.zip` from [GitHub Releases](https://github.com/gooosie/goooslate/releases/latest), extract it and load it without Node.js. To build from source, use **Node.js 24 LTS (or 26+)**, npm and Chrome / Edge 102+. A current stable browser is recommended.
+## Quick Start
+
+### 1. Load the Extension
+
+Download and extract the release archive from [GitHub Releases](https://github.com/gooosie/goooslate/releases/latest), or build from source (Node.js 24 LTS recommended):
 
 ```bash
 npm ci
 npm run build
 ```
 
-1. Open `chrome://extensions/` in Chrome or Edge
-2. Enable **Developer mode** in the top-right corner
-3. Click **Load unpacked** and select `dist`, or the extracted release folder containing `manifest.json`
-4. Open the extension **Settings**, choose a protocol, enter your `Base URL`, `Model`, and `API Key` (optional for local Ollama), then click **Test Connection** and **Save**
-5. Press **`Alt+T`**, use the context menu, or open the extension popup and click its translation toggle on a supported page
+Open `chrome://extensions/` or `edge://extensions/`, enable **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json` (`dist` for a source build).
 
-Remote endpoints require HTTPS; HTTP is allowed only for loopback addresses. Connection tests send a fixed sample sentence and API usage may incur provider charges. Updating presets does not overwrite your saved custom configuration; if an old model is retired, select a current preset or enter an available model and save.
+**Updating an unpacked extension?** Keep Developer mode enabled, update the files in the same folder, click **Reload** on the GoooSlate card, then refresh open tabs. Leave the existing extension installed.
 
-## Everyday Controls
+### 2. Configure Your API
 
-- **Auto-Translate**: Manual by default. Enable auto-translate for individual sites directly from the popup, or turn on global auto-translate in Settings with a custom exclusion list.
-- **Target Languages**: Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, and Spanish.
-- **Customization**: Add custom translation style prompts or site-specific JSON rules anytime in Settings.
-- **Privacy Controls**: Automatic translation is off by default. Once enabled, matching pages may send displayed emails or private messages; configure domain exclusions appropriately. Exclusions only control automatic translation. Manually starting translation still sends content. Clear translations from the advanced settings.
+Open **Settings**, choose an API protocol, enter your `Base URL`, `Model`, and `API Key` (optional for local endpoints), then click **Test Connection** and save.
 
-Browser internal pages and extension store pages cannot be translated. Closed Shadow DOM, cross-origin frames and PDFs are outside the current support scope. Site changes can affect extraction rules. Change conflicting shortcuts at `chrome://extensions/shortcuts`.
+### 3. Everyday Use
 
-## Uninstall & Delete Data
+- **Page translation starts manually by default.** Use the shortcut shown in the popup (default `Alt+T`), the context menu, or the popup switch. To translate X automatically, open the popup on `x.com` and enable “此网站自动翻译”. Configure global auto-translation and excluded domains in Settings.
+- **Rescan a page** by clicking the site rule name at the top of the popup while translation is on. Email, chat and custom rules stay within their designated areas.
+- **YouTube subtitles**: On a desktop watch page, open the popup and choose bilingual or translation-only. Optional automatic start is available in the popup and Settings (domain exclusions apply as well).
+- **Set a shortcut** by clicking “设置快捷键” in the popup when no key is assigned. Choose the page translation command under GoooSlate. You can also change it at `chrome://extensions/shortcuts` or `edge://extensions/shortcuts`. Reopen the popup to see the new binding.
+- **Clear cached translations** under Settings → Advanced.
 
-Remove GoooSlate from the browser extension manager to uninstall. Keys are not additionally encrypted by the extension; clearing translations does not remove credentials. To remove a provider key, select its Base URL, empty API Key and save. Uninstalling or clearing local data does not delete data already sent to providers or revoke keys. Use the provider's dashboard when needed. See the [privacy policy](./PRIVACY.md).
+> Browser internal pages, extension store pages, PDFs, and YouTube live streams, Shorts, or captionless videos are not supported.
 
 <details>
 <summary>Development & Testing Commands</summary>
 
 ```bash
-npm run watch       # Rebuild dist/ automatically on source changes
-npm run typecheck   # Run TypeScript type checking
-npm test            # Run unit tests
-npm run icons       # Regenerate PNG icons from public/icons/icon.svg
-npm run check       # Type checking and unit tests
+npm run watch        # Rebuild dist/ automatically on source changes
+npm run check        # Run TypeScript type checking and unit tests
+npm run icons        # Regenerate PNG icons from public/icons/icon.svg
 npx playwright install chromium
-npm run test:browser # Isolated Chromium + local mock API; no real credentials
-npm run package     # Check, build, validate and create release ZIP + SHA-256
+npm run test:browser # Run browser E2E tests against a local mock API
+npm run package      # Validate, build, and create release/ ZIP + SHA-256
 ```
 
 </details>
 
-## Open Source & Releases
+## License & Docs
 
-Licensed under [MIT](./LICENSE). See [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt) for bundled notices. GoooSlate is an independent, unofficial extension and is not affiliated with or endorsed by the listed providers.
+Licensed under [MIT](./LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt).
 
-[Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Changelog](./CHANGELOG.md) · [Release guide](./docs/RELEASING.md) · [Store listing and permission explanations](./docs/STORE_LISTING.md)
+[Privacy Policy](./PRIVACY.md) · [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) · [Release Guide](./docs/RELEASING.md) · [Store Listing](./docs/STORE_LISTING.md)

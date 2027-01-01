@@ -16,7 +16,9 @@ import {
   extractCleanText,
   getEffectiveSourceLang,
   isSourceElementEligible,
+  matchesAnySelector,
   resolveLocalScanAnchor,
+  ruleSelectors,
   TRANSLATION_TAG,
   type TranslationCandidate,
 } from './domWalker';
@@ -39,12 +41,14 @@ interface TrackedParagraph {
   version: number;
   insertMode: 'append' | 'after';
   inline: boolean;
+  recovery?: TranslationCandidate['recovery'];
   targetEl?: HTMLElement;
   status: 'observed' | 'queued' | 'translating' | 'done' | 'error';
 }
 
 const DEBOUNCE_MS = 220;
 const MAX_WAIT_MS = 600;
+const SETTLE_MS = 1600;
 
 export class PageTranslator {
   private settings: PublicSettings;
@@ -52,6 +56,7 @@ export class PageTranslator {
   private displayMode: DisplayMode = 'off';
   private activeRule: SiteRule | null = null;
   private excludeSelectors: string[] = [];
+  private scopeSelectors: string[] = [];
   private skippedReason?: 'target-language';
   private configInvalidated = false;
   private sessionGen = 0;
@@ -63,13 +68,15 @@ export class PageTranslator {
   private pendingScanRoots = new Set<HTMLElement | ShadowRoot>();
   private observedShadowRoots = new Set<ShadowRoot>();
   private shadowStyles = new ShadowStyleRegistry();
-  private needsFullScan = false;
   private needsPrune = false;
+  private needsRouteScan = false;
   private flushQueue: TrackedParagraph[] = [];
   private flushTimer: number | null = null;
   private mutationTimer: number | null = null;
   private mutationWaitStart: number | null = null;
   private lastUrl = location.href;
+  private settleTimer: number | null = null;
+  private matchedElements = new Set<HTMLElement>();
 
   private intersectionObserver: IntersectionObserver | null = null;
   private mutationObserver: MutationObserver | null = null;
@@ -80,9 +87,30 @@ export class PageTranslator {
   }
 
   private syncRule(settings: PublicSettings): void {
-    this.activeRule = matchSiteRule(location.hostname, settings.customSiteRulesJson);
+    this.activeRule = matchSiteRule(location.hostname, settings.customSiteRulesJson, location.pathname);
     this.excludeSelectors = buildExcludeSelectorsForRule(this.activeRule);
+    this.scopeSelectors = this.activeRule ? ruleSelectors(this.activeRule) : [];
   }
+
+  private readonly checkRoute = () => {
+    if (location.href === this.lastUrl) return;
+    const oldUrl = new URL(this.lastUrl);
+    this.lastUrl = location.href;
+    if (oldUrl.pathname === location.pathname && oldUrl.search === location.search) return;
+    const previousRule = this.activeRule;
+    if (oldUrl.pathname !== location.pathname) this.syncRule(this.settings);
+    // Feed pagination and client-side filters can update the URL repeatedly.
+    // Keep translations and pending requests while the extraction scope is unchanged.
+    if (previousRule === this.activeRule) {
+      if (this.active && !this.activeRule?.restricted) {
+        this.needsRouteScan = true;
+        this.scheduleMutationWork();
+      }
+      return;
+    }
+    if (this.active) this.restart(this.displayMode);
+    else this.configInvalidated = true;
+  };
 
   updateSettings(next: PublicSettings): void {
     const configChanged = next.configVersion !== this.settings.configVersion;
@@ -101,6 +129,7 @@ export class PageTranslator {
   }
 
   isMultilingualSite(): boolean {
+    this.checkRoute();
     return Boolean(this.activeRule?.multilingual);
   }
 
@@ -115,13 +144,29 @@ export class PageTranslator {
   }
 
   getState(): PageState {
+    this.checkRoute();
     let translatedCount = 0;
     let pendingCount = 0;
+    let observed = 0;
+    let failed = 0;
+    let recovered = 0;
+    let fallback = false;
     for (const p of this.paragraphsById.values()) {
       if (!p.element.isConnected) continue;
+      if (p.recovery) recovered++;
+      if (p.recovery === 'fallback') fallback = true;
       if (p.status === 'done' && p.targetEl?.isConnected) translatedCount++;
       else if (p.status === 'queued' || p.status === 'translating') pendingCount++;
+      else if (p.status === 'observed') observed++;
+      else if (p.status === 'error') failed++;
     }
+    const hasContent = translatedCount + pendingCount + observed + failed > 0;
+    let status: NonNullable<PageState['coverage']>['status'] = 'normal';
+    if (this.activeRule?.restricted) status = 'restricted';
+    else if (!hasContent && this.settleTimer !== null) status = 'waiting';
+    else if (!hasContent) status = this.matchedElements.size ? 'filtered' : 'unmatched';
+    else if (fallback) status = 'fallback';
+    else if (recovered) status = 'supplemented';
     return {
       active: this.active,
       displayMode: this.displayMode,
@@ -130,11 +175,15 @@ export class PageTranslator {
       translatedCount,
       pendingCount,
       matchedRule: this.activeRule?.name ?? '通用规则',
+      coverage: this.active && this.activeRule
+        ? { status, matched: this.matchedElements.size, observed, recovered, failed }
+        : undefined,
       skippedReason: this.active ? undefined : this.skippedReason,
     };
   }
 
   start(initialMode: DisplayMode = 'bilingual'): void {
+    this.checkRoute();
     this.skippedReason = undefined;
 
     if (this.configInvalidated) {
@@ -155,6 +204,20 @@ export class PageTranslator {
     applyDocumentDisplayMode(this.displayMode);
     applyDocumentTheme(this.settings.theme);
 
+    window.addEventListener('popstate', this.checkRoute);
+    window.addEventListener('hashchange', this.checkRoute);
+    if (this.activeRule?.restricted) {
+      this.setupObservers();
+      return;
+    }
+    if (this.activeRule) {
+      this.settleTimer = window.setTimeout(() => {
+        this.settleTimer = null;
+        if (this.active && (this.activeRule?.fallbackSelectors || !this.paragraphsById.size)) {
+          this.scanRoot(document);
+        }
+      }, SETTLE_MS);
+    }
     this.setupObservers();
     this.resumeExistingParagraphs();
     this.scanRoot(document);
@@ -164,6 +227,10 @@ export class PageTranslator {
     this.sessionGen++;
     this.active = false;
     this.displayMode = 'off';
+    window.removeEventListener('popstate', this.checkRoute);
+    window.removeEventListener('hashchange', this.checkRoute);
+    if (this.settleTimer !== null) window.clearTimeout(this.settleTimer);
+    this.settleTimer = null;
 
     if (this.flushTimer !== null) {
       window.clearTimeout(this.flushTimer);
@@ -174,9 +241,10 @@ export class PageTranslator {
       this.mutationTimer = null;
     }
     this.mutationWaitStart = null;
-    this.needsFullScan = false;
     this.needsPrune = false;
+    this.needsRouteScan = false;
     this.pendingScanRoots.clear();
+    this.matchedElements.clear();
 
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
@@ -209,6 +277,19 @@ export class PageTranslator {
   restart(mode: DisplayMode = 'bilingual'): void {
     this.stop(true);
     this.start(mode);
+  }
+
+  rescan(): PageState {
+    this.checkRoute();
+    if (this.active && !this.activeRule?.restricted) {
+      if (this.settleTimer !== null) window.clearTimeout(this.settleTimer);
+      this.settleTimer = null;
+      this.pruneDetachedParagraphs();
+      for (const p of this.paragraphsById.values()) this.dirtySourceElements.add(p.element);
+      this.recheckDirtyParagraphs();
+      this.scanRoot(document);
+    }
+    return this.getState();
   }
 
   toggle(): PageState {
@@ -256,7 +337,7 @@ export class PageTranslator {
     for (const p of Array.from(this.paragraphsById.values())) {
       if (!p.element.isConnected) continue;
 
-      if (!isSourceElementEligible(p.element, this.excludeSelectors)) {
+      if (!this.isInScope(p.element)) {
         this.revokeTrackedParagraph(p);
         continue;
       }
@@ -303,25 +384,23 @@ export class PageTranslator {
       if (this.observedShadowRoots.has(sr)) continue;
       this.observedShadowRoots.add(sr);
       try {
-        this.mutationObserver.observe(sr, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-        });
+        this.mutationObserver.observe(sr, this.observerOptions());
       } catch {
         this.observedShadowRoots.delete(sr);
       }
     }
   }
 
+  private observerOptions(): MutationObserverInit {
+    const attributeFilter = ['hidden', 'aria-hidden', 'aria-busy', 'translate', 'contenteditable'];
+    if (this.activeRule?.watchExpansion) attributeFilter.push('class', 'style', 'expanded', 'is-expanded');
+    return { childList: true, subtree: true, characterData: true, attributeFilter };
+  }
+
   private attachMutationTargets(): void {
     if (!this.mutationObserver) return;
     if (document.body) {
-      this.mutationObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
+      this.mutationObserver.observe(document.body, this.observerOptions());
     }
     for (const sr of Array.from(this.observedShadowRoots)) {
       if (!sr.isConnected || !sr.host?.isConnected) {
@@ -329,11 +408,7 @@ export class PageTranslator {
         continue;
       }
       try {
-        this.mutationObserver.observe(sr, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-        });
+        this.mutationObserver.observe(sr, this.observerOptions());
       } catch {
         this.observedShadowRoots.delete(sr);
       }
@@ -367,6 +442,9 @@ export class PageTranslator {
 
     this.mutationObserver = new MutationObserver((mutations) => {
       if (!this.active) return;
+      const generation = this.sessionGen;
+      this.checkRoute();
+      if (generation !== this.sessionGen || this.activeRule?.restricted) return;
       let schedule = false;
 
       for (const m of mutations) {
@@ -376,6 +454,23 @@ export class PageTranslator {
             : m.target.parentElement;
 
         if (targetEl?.closest(TRANSLATION_TAG)) continue;
+
+        if (m.type === 'attributes' && targetEl) {
+          const expansion = this.activeRule?.watchExpansion;
+          const layout = m.attributeName === 'class' || m.attributeName === 'style' ||
+            m.attributeName === 'expanded' || m.attributeName === 'is-expanded';
+          if (layout && (!expansion || !targetEl.closest(expansion))) continue;
+          // Collapsing a container can hide an entire set of previously observed paragraphs.
+          for (const p of this.paragraphsById.values()) {
+            if (targetEl.contains(p.element) || p.element.contains(targetEl)) {
+              this.dirtySourceElements.add(p.element);
+            }
+          }
+          const anchor = resolveLocalScanAnchor(targetEl, this.activeRule);
+          if (anchor) this.pendingScanRoots.add(anchor);
+          schedule = true;
+          continue;
+        }
 
         const trackedAncestor = targetEl?.closest<HTMLElement>(`[${ATTR_ID}]`);
         if (trackedAncestor) {
@@ -416,13 +511,6 @@ export class PageTranslator {
         }
       }
 
-      if (location.href !== this.lastUrl) {
-        this.lastUrl = location.href;
-        this.needsFullScan = true;
-        this.needsPrune = true;
-        schedule = true;
-      }
-
       if (schedule) {
         this.scheduleMutationWork();
       }
@@ -454,19 +542,22 @@ export class PageTranslator {
       if (!this.active) return;
 
       const doPrune = this.needsPrune;
-      const doFullScan = this.needsFullScan;
+      const scanRoute = this.needsRouteScan;
       const localRoots = Array.from(this.pendingScanRoots);
       this.needsPrune = false;
-      this.needsFullScan = false;
+      this.needsRouteScan = false;
       this.pendingScanRoots.clear();
 
-      if (doPrune) {
+      if (doPrune || scanRoute) {
         this.pruneDetachedParagraphs();
         this.repairAllMissingTargets();
       }
+      if (scanRoute) {
+        for (const p of this.paragraphsById.values()) this.dirtySourceElements.add(p.element);
+      }
       this.recheckDirtyParagraphs();
 
-      if (doFullScan) {
+      if (scanRoute) {
         this.scanRoot(document);
       } else if (localRoots.length > 0) {
         // Prune redundant nested roots before scanning locally
@@ -491,6 +582,9 @@ export class PageTranslator {
   }
 
   private pruneDetachedParagraphs(): void {
+    for (const el of this.matchedElements) {
+      if (!el.isConnected) this.matchedElements.delete(el);
+    }
     for (const p of Array.from(this.paragraphsById.values())) {
       if (!p.element.isConnected) {
         this.revokeTrackedParagraph(p);
@@ -579,7 +673,7 @@ export class PageTranslator {
       if (!tracked) continue;
 
       // R1: Re-check root & ancestor privacy (contenteditable / translate=no / site-hidden)
-      if (!isSourceElementEligible(el, this.excludeSelectors)) {
+      if (!this.isInScope(el)) {
         this.revokeTrackedParagraph(tracked);
         continue;
       }
@@ -616,12 +710,20 @@ export class PageTranslator {
     }
   }
 
+  private isInScope(el: HTMLElement): boolean {
+    return isSourceElementEligible(el, this.excludeSelectors) &&
+      (!this.activeRule || matchesAnySelector(el, this.scopeSelectors));
+  }
+
   private scanRoot(root: Document | HTMLElement | ShadowRoot): void {
-    const { candidates, shadowRoots } = collectCandidatesWithScopes(
+    const { candidates, shadowRoots, matchedElements } = collectCandidatesWithScopes(
       root,
       this.settings.targetLang,
-      this.activeRule
+      this.activeRule,
+      this.settleTimer === null
     );
+    if (root === document) this.matchedElements.clear();
+    for (const el of matchedElements) this.matchedElements.add(el);
     if (shadowRoots.length > 0) {
       this.observeShadowRoots(shadowRoots);
     }
@@ -632,7 +734,8 @@ export class PageTranslator {
 
   private registerCandidate(candidate: TranslationCandidate): void {
     const { element, text, insertMode, inline } = candidate;
-    if (this.paragraphsByElement.has(element) || element.hasAttribute(ATTR_ID)) {
+    if (this.paragraphsByElement.has(element) || element.closest(`[${ATTR_ID}]`) ||
+        element.querySelector(`[${ATTR_ID}]`)) {
       return;
     }
 
@@ -644,6 +747,7 @@ export class PageTranslator {
       version: 1,
       insertMode,
       inline,
+      recovery: candidate.recovery,
       status: 'observed',
     };
 
@@ -679,11 +783,32 @@ export class PageTranslator {
 
   private async flushBatch(): Promise<void> {
     if (!this.active || this.flushQueue.length === 0) return;
+    const generation = this.sessionGen;
+    this.checkRoute();
+    if (generation !== this.sessionGen) return;
 
     const maxDispatch = Math.max(this.settings.batchMaxItems * 2, 16);
     const batch = this.flushQueue
       .splice(0, maxDispatch)
-      .filter((p) => p.element.isConnected && this.paragraphsById.get(p.id) === p);
+      .filter((p) => {
+        if (!p.element.isConnected || this.paragraphsById.get(p.id) !== p) return false;
+        if (!this.isInScope(p.element)) {
+          this.revokeTrackedParagraph(p);
+          return false;
+        }
+        // Privacy or text can change between IntersectionObserver and the batch timer.
+        const text = extractCleanText(p.element, this.excludeSelectors);
+        if (text !== p.text) {
+          if (!shouldTranslateText(text, this.settings.targetLang, this.activeRule?.minLength ?? 3, getEffectiveSourceLang(p.element))) {
+            this.revokeTrackedParagraph(p);
+            return false;
+          }
+          p.text = text;
+          p.lastTranslation = undefined;
+          p.version++;
+        }
+        return true;
+      });
 
     if (this.flushQueue.length > 0) {
       this.scheduleFlush();
@@ -737,7 +862,7 @@ export class PageTranslator {
         if (!p.element.isConnected) continue;
 
         // Re-verify privacy before applying result in case element became editable while in flight
-        if (!isSourceElementEligible(p.element, this.excludeSelectors)) {
+        if (!this.isInScope(p.element)) {
           this.revokeTrackedParagraph(p);
           continue;
         }

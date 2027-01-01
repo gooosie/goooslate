@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./public/icons/icon.svg" alt="GoooSlate Logo" width="72" height="72" />
   <h1>GoooSlate</h1>
-  <p><strong>轻量级网页双语对照翻译扩展 · 自定义 API 直连</strong></p>
+  <p><strong>轻量级双语网页与 YouTube 字幕翻译扩展 · 自带 API 直连</strong></p>
   <p>
     <strong>简体中文</strong> | <a href="./README.en.md">English</a>
   </p>
@@ -11,64 +11,65 @@
   <img src="./docs/preview.png" alt="GoooSlate 双语对照翻译预览" width="100%" />
 </p>
 
-GoooSlate 是一款轻量、干净的 Chrome 双语网页翻译扩展。无需注册账号、不经过第三方中转服务器，填好你自己的大模型 API（或本地 Ollama）即可直接开始双语阅读。
+GoooSlate 是一款轻量、干净的双语翻译浏览器扩展。接入你自己的大模型 API 或本地部署的模型即可使用，支持网页双语阅读与 YouTube 双语字幕，无账号、无中转、无广告。
 
-## 为什么选择 GoooSlate
+## 特性
 
-- **自带 API 直连**：支持 **OpenAI 兼容** 与 **Anthropic 兼容** 两种接口协议，内置 DeepSeek、OpenAI、Claude、Ollama 快捷填入，也支持任意中转站或本地模型。
-- **不破坏网页排版**：独立插入译文，支持 **双语对照 / 仅译文 / 仅原文** 一键切换，提供 4 种译文样式并自动适配深浅色模式。
-- **开箱适配常用网站**：针对 X (Twitter)、YouTube、GitHub、Reddit、Hacker News、Stack Overflow、Wikipedia、arXiv、Gmail、Google 搜索、Discord、Telegram、Bluesky 等站点专门优化，自动跳过代码块与输入框。
-- **省心省 Token**：优先翻译可见区域及附近的段落，自动跳过已是目标语言的内容，已译段落会缓存在本地避免重复请求。
-- **自主管理数据**：密钥和缓存保存在浏览器本地；网页段落、自定义要求及认证信息直接发往你配置的服务商。没有开发者中转服务器、广告或遥测。详见[隐私政策](./PRIVACY.md)。
+- **自带 API 直连**：支持 OpenAI / Anthropic 兼容协议，自由接入云端接口、中转站或本地部署的模型。
+- **双语网页阅读**：支持双语对照、仅译文、仅原文切换与 4 种译文样式，自适应深浅色模式，自动跳过代码块与输入框。
+- **YouTube 双语字幕**：桌面版视频页支持双语或仅译文字幕，跟随拖动、倍速与全屏播放。
+- **按需翻译与本地缓存**：优先翻译当前可视区域与播放进度，自动跳过目标语言，译文缓存在本地避免重复请求。
+- **多语言与自定义**：支持中、英、日、韩、法、德、西等 8 种目标语言，可自定义翻译风格与站点规则。
+
+<p align="center">
+  <img src="./docs/store/youtube.png" alt="GoooSlate YouTube 双语字幕预览" width="100%" />
+</p>
 
 ## 安装与使用
 
-从 [GitHub Releases](https://github.com/gooosie/goooslate/releases/latest) 下载 `goooslate-VERSION.zip` 并解压即可加载，无需 Node.js。也可从源码构建，需 **Node.js 24 LTS（或 26+）**、npm 及 Chrome / Edge 102+；推荐使用浏览器当前稳定版。
+### 1. 加载扩展
+
+从 [GitHub Releases](https://github.com/gooosie/goooslate/releases/latest) 下载压缩包并解压，或从源码构建（推荐 Node.js 24 LTS）：
 
 ```bash
 npm ci
 npm run build
 ```
 
-1. 在 Chrome / Edge 中打开 `chrome://extensions/`
-2. 打开右上角 **开发者模式**
-3. 点击 **加载已解压的扩展程序**，选择生成的 `dist` 目录，或发布包解压后包含 `manifest.json` 的目录
-4. 点击扩展图标进入 **设置**，选择接口协议并填写 `Base URL`、`模型名称` 和 `API Key`（本地 Ollama 可留空），点击 **测试连接** 后保存
-5. 在支持的外文网页按 **`Alt+T`**、使用右键菜单，或打开扩展弹窗点击翻译开关
+打开 `chrome://extensions/` 或 `edge://extensions/`，开启 **开发者模式**，点击 **加载已解压的扩展程序** 并选择包含 `manifest.json` 的目录（源码构建时为 `dist`）。
 
-远程接口要求 HTTPS；HTTP 仅用于本地回环地址。连接测试会发送固定测试句，翻译请求可能产生服务商费用。已有本地配置不会被快捷预设更新覆盖；旧模型停用时请重新选择预设或填写可用模型后保存。
+**升级已解压的扩展**时，请保持开发者模式开启，用新版文件更新原加载目录，在扩展管理页点击 GoooSlate 的「重新加载」，再刷新已打开的网页。无需卸载旧版。
 
-## 常用功能
+### 2. 配置 API
 
-- **自动翻译**：默认手动开启；可在弹窗中为当前网站单独开启「此网站自动翻译」，或在设置页开启全站外文自动翻译并配置排除域名。
-- **支持语言**：简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español。
-- **自定义风格与规则**：可在设置页补充翻译风格要求（如保留术语、偏口语化），也可在高级选项里为特定网站编写自定义 JSON 规则。
-- **隐私控制**：自动翻译默认关闭。启用后，匹配网页的段落可能包含邮件或私人消息，请配置排除域名。排除列表只控制自动翻译，手动开启仍会发送内容。高级选项可清空译文缓存。
+点击扩展图标进入 **设置**，选择接口协议并填写 `Base URL`、`模型名称` 和 `API Key`（本地接口可留空），点击 **测试连接** 后保存。
 
-浏览器内置页面、扩展商店页面不支持翻译；封闭 Shadow DOM、跨域 iframe 和 PDF 不在当前支持范围。站点结构变化可能影响专门规则。快捷键可在 `chrome://extensions/shortcuts` 中调整。
+### 3. 日常使用
 
-## 卸载与数据删除
+- **网页默认手动翻译**。使用弹窗中显示的快捷键（默认 `Alt+T`）、右键菜单或弹窗开关启动。想让 X 每次都自动翻译，在 `x.com` 打开弹窗并开启「此网站自动翻译」。全站自动翻译和排除域名可在设置页配置。
+- 开启网页翻译后，点击弹窗顶部的站点规则名称可**重新扫描正文**。邮件、聊天和自定义规则只扫描指定范围。
+- **YouTube 字幕**：在桌面版视频页打开扩展弹窗，选择「双语字幕」或「仅译文」；如需进入视频页自动开启，可在弹窗或设置页启用自动字幕（排除域名同样生效）。
+- 如果未绑定，点击弹窗里的**设置快捷键**，在 GoooSlate 的「开启或关闭当前网页双语翻译」一行设置按键。也可以在 `chrome://extensions/shortcuts` 或 `edge://extensions/shortcuts` 修改。重新打开弹窗即可查看新按键。
+- 在设置页「高级选项」中可**清空译文缓存**。
 
-在扩展管理页移除 GoooSlate 即可卸载。密钥存储未由扩展额外加密；清空缓存不会删除密钥。删除某个密钥时，切换到对应 Base URL，清空 API Key 并保存。卸载和清空本地数据不会删除服务商已收到的数据或撤销密钥，必要时请在服务商控制台操作。详见[隐私政策](./PRIVACY.md)。
+> 暂不支持浏览器内置页面、扩展商店页面、PDF，以及 YouTube 直播、Shorts 和无字幕视频。
 
 <details>
 <summary>开发与测试命令</summary>
 
 ```bash
-npm run watch       # 监听源码变更自动重建 dist/
-npm run typecheck   # TypeScript 类型检查
-npm test            # 运行单元测试
-npm run icons       # 从 public/icons/icon.svg 重新生成图标
-npm run check       # 类型检查与单元测试
+npm run watch        # 监听源码变更自动重建 dist/
+npm run check        # TypeScript 类型检查与单元测试
+npm run icons        # 从 public/icons/icon.svg 重新生成图标
 npx playwright install chromium
-npm run test:browser # 隔离 Chromium + 本地模拟 API，不使用真实密钥
-npm run package     # 检查、构建、校验并生成 release/ ZIP 与 SHA-256
+npm run test:browser # 运行浏览器端到端测试（本地模拟接口）
+npm run package      # 校验、构建并打包 release/ ZIP 与 SHA-256
 ```
 
 </details>
 
-## 开源与发布
+## 开源与文档
 
-采用 [MIT 许可证](./LICENSE)。第三方声明见 [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt)。本项目为独立开发的非官方扩展，与所列服务商没有隶属或背书关系。
+基于 [MIT 许可证](./LICENSE) 开源，第三方声明见 [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt)。
 
-[贡献指南](./CONTRIBUTING.md) · [安全报告](./SECURITY.md) · [版本记录](./CHANGELOG.md) · [发布流程](./docs/RELEASING.md) · [商店文案与权限说明](./docs/STORE_LISTING.md)
+[隐私政策](./PRIVACY.md) · [版本记录](./CHANGELOG.md) · [贡献指南](./CONTRIBUTING.md) · [安全报告](./SECURITY.md) · [发布流程](./docs/RELEASING.md) · [商店文案](./docs/STORE_LISTING.md)

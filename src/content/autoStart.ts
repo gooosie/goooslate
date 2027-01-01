@@ -18,6 +18,7 @@ export class AutoStartController {
   private translator: PageTranslator;
   private currentSettings: PublicSettings;
   private userManuallyStopped = false;
+  private autoStarted = false;
   private hydrationObserver: MutationObserver | null = null;
   private hydrationDebounce: number | null = null;
   private hydrationTimeout: number | null = null;
@@ -46,13 +47,23 @@ export class AutoStartController {
 
   setSettings(next: PublicSettings): void {
     this.currentSettings = next;
+    if (this.autoStarted && (!next.apiConfigured || !shouldAutoTranslateDomain(location.hostname, next))) {
+      this.autoStarted = false;
+      this.translator.stop();
+    }
   }
 
   setUserManuallyStopped(stopped: boolean): void {
     this.userManuallyStopped = stopped;
     if (stopped) {
+      this.autoStarted = false;
       this.stopAllWatches();
     }
+  }
+
+  private startTranslation(): void {
+    this.autoStarted = true;
+    this.translator.start();
   }
 
   stopAllWatches(): void {
@@ -144,7 +155,7 @@ export class AutoStartController {
       if (nextState === 'foreign') {
         this.stopHydrationWatch();
         this.stopRouteWatch();
-        this.translator.start();
+        this.startTranslation();
       } else if (nextState === 'target' && !waitForRouteContent) {
         this.stopHydrationWatch();
         this.translator.markSkippedByLanguage();
@@ -179,7 +190,7 @@ export class AutoStartController {
       );
       if (finalState === 'foreign') {
         this.stopRouteWatch();
-        this.translator.start();
+        this.startTranslation();
         return;
       }
 
@@ -211,7 +222,7 @@ export class AutoStartController {
 
     if (langState === 'foreign') {
       this.stopAllWatches();
-      this.translator.start();
+      this.startTranslation();
       return;
     }
 

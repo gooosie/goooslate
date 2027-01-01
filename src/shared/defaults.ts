@@ -1,43 +1,4 @@
-import type { ApiFormat, ExtensionSettings, TranslationTheme } from './types';
-
-export interface ApiQuickTemplate {
-  id: string;
-  label: string;
-  apiFormat: ApiFormat;
-  baseUrl: string;
-  model: string;
-}
-
-export const API_QUICK_TEMPLATES: ApiQuickTemplate[] = [
-  {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    apiFormat: 'openai',
-    baseUrl: 'https://api.deepseek.com',
-    model: 'deepseek-flash',
-  },
-  {
-    id: 'openai',
-    label: 'OpenAI',
-    apiFormat: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-5.4-mini',
-  },
-  {
-    id: 'claude',
-    label: 'Claude',
-    apiFormat: 'anthropic',
-    baseUrl: 'https://api.anthropic.com',
-    model: 'claude-haiku-5-5',
-  },
-  {
-    id: 'ollama',
-    label: 'Ollama 本地',
-    apiFormat: 'openai',
-    baseUrl: 'http://localhost:11434/v1',
-    model: 'qwen2.5:7b',
-  },
-];
+import type { ExtensionSettings, TranslationTheme } from './types';
 
 export interface LanguageOption {
   code: string;
@@ -56,11 +17,45 @@ export const TARGET_LANGUAGES: LanguageOption[] = [
   { code: 'es', label: 'Español', promptName: 'Spanish' },
 ];
 
-export const THEME_OPTIONS: { id: TranslationTheme; label: string }[] = [
-  { id: 'subtle', label: '柔和（默认）' },
-  { id: 'plain', label: '纯文本（无装饰）' },
-  { id: 'quote', label: '引用线' },
-  { id: 'underline', label: '下划线' },
+export interface ThemeOption {
+  id: TranslationTheme;
+  label: string;
+  shortLabel: string;
+  badge?: string;
+  description: string;
+  previewNote: string;
+}
+
+export const THEME_OPTIONS: ThemeOption[] = [
+  {
+    id: 'subtle',
+    label: '柔和（默认）',
+    shortLabel: '柔和',
+    badge: '默认',
+    description: '轻度柔化，融入原文',
+    previewNote: '轻度柔化（86% 透明度）',
+  },
+  {
+    id: 'plain',
+    label: '纯文本（无装饰）',
+    shortLabel: '纯文本',
+    description: '同色混排，无装饰',
+    previewNote: '与原文同色，无额外装饰',
+  },
+  {
+    id: 'quote',
+    label: '引用线',
+    shortLabel: '引用线',
+    description: '左侧蓝线与浅色底纹',
+    previewNote: '左侧蓝色引用线与浅色底纹',
+  },
+  {
+    id: 'underline',
+    label: '下划线',
+    shortLabel: '下划线',
+    description: '蓝色虚线轻量标注',
+    previewNote: '蓝色虚线下划线标注',
+  },
 ];
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
@@ -77,6 +72,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   autoTranslateAll: false,
   autoTranslateDomains: [],
   excludedDomains: [],
+  autoStartYouTubeSubtitles: false,
+  youtubeSubtitleMode: 'bilingual',
   customSiteRulesJson: '',
 };
 

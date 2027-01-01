@@ -15,7 +15,7 @@
           <div class="brand-meta">
             <div class="title-row">
               <span class="title">GoooSlate</span>
-              <span class="rule-badge" id="rule-badge">通用</span>
+              <button type="button" class="rule-badge" id="rule-badge" disabled>通用</button>
             </div>
             <div class="domain-text" id="domain-label">检测当前页面...</div>
           </div>
@@ -49,29 +49,69 @@
       </div>
 
       <!-- Primary Action -->
-      <button type="button" class="hero-btn" id="toggle-btn">
-        <span class="hero-left">
-          <span class="status-dot" id="status-dot"></span>
-          <span class="hero-text">
-            <span id="toggle-btn-text">开启双语翻译</span>
-            <span class="hero-sub" id="toggle-btn-sub">点击或按快捷键切换</span>
+      <div class="hero-action">
+        <button type="button" class="hero-btn" id="toggle-btn">
+          <span class="hero-left">
+            <span class="status-dot" id="status-dot"></span>
+            <span class="hero-text">
+              <span id="toggle-btn-text">开启双语翻译</span>
+              <span class="hero-sub" id="toggle-btn-sub">点击开启</span>
+            </span>
           </span>
-        </span>
-        <kbd class="kbd">Alt+T</kbd>
-      </button>
+          <kbd class="kbd hidden" id="toggle-shortcut" aria-hidden="true"></kbd>
+        </button>
+        <button type="button" class="shortcut-btn hidden" id="set-shortcut" title="设置网页翻译快捷键">设置快捷键</button>
+      </div>
+      <div class="banner banner-warn hidden" id="shortcut-error" role="alert">
+        请在浏览器的扩展管理页打开「键盘快捷键」，为 GoooSlate 的「开启或关闭当前网页双语翻译」设置按键。
+      </div>
 
       <!-- Display Mode Card -->
       <section class="panel">
         <div class="panel-block">
           <div class="block-head">
-            <span class="block-label">显示模式</span>
+            <span class="block-label" id="mode-label">网页显示模式</span>
           </div>
-          <div class="segmented" id="mode-group" role="radiogroup" aria-label="显示模式">
-            <button type="button" data-mode="bilingual" class="seg-btn active">双语对照</button>
-            <button type="button" data-mode="target-only" class="seg-btn">仅译文</button>
-            <button type="button" data-mode="off" class="seg-btn">仅原文</button>
+          <div class="segmented" id="mode-group" role="radiogroup" aria-labelledby="mode-label">
+            <button type="button" role="radio" aria-checked="true" data-mode="bilingual" class="seg-btn active">双语对照</button>
+            <button type="button" role="radio" aria-checked="false" data-mode="target-only" class="seg-btn">仅译文</button>
+            <button type="button" role="radio" aria-checked="false" data-mode="off" class="seg-btn">仅原文</button>
           </div>
         </div>
+      </section>
+
+      <section class="panel hidden" id="subtitles-panel">
+        <div class="panel-block">
+          <div class="block-head">
+            <span class="block-label subtitle-heading" id="subtitle-label">
+              <span class="subtitle-dot" aria-hidden="true"></span>
+              <span>YouTube 字幕</span>
+            </span>
+            <span class="subtitle-meta" id="subtitle-track"></span>
+          </div>
+          <div class="segmented" id="subtitle-group" role="radiogroup" aria-labelledby="subtitle-label">
+            <button type="button" role="radio" aria-checked="false" data-mode="bilingual" class="seg-btn">双语字幕</button>
+            <button type="button" role="radio" aria-checked="false" data-mode="target-only" class="seg-btn">仅译文</button>
+            <button type="button" role="radio" aria-checked="true" data-mode="off" class="seg-btn">关闭翻译</button>
+          </div>
+          <div class="subtitle-footer">
+            <span class="subtitle-status" id="subtitle-status" role="status"></span>
+            <button type="button" class="inline-action hidden" id="subtitle-retry-btn">重试</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <label class="setting-row switch-row compact-row" for="auto-subtitles-checkbox">
+          <span class="row-text">
+            <span class="row-label">进入播放页自动开启</span>
+            <span class="row-sub" id="auto-subtitles-sub">默认手动开启，打开后记住上次字幕模式</span>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="auto-subtitles-checkbox" />
+            <span class="switch-track">
+              <span class="switch-thumb"></span>
+            </span>
+          </span>
+        </label>
       </section>
 
       <!-- Preferences Card -->
@@ -106,7 +146,7 @@
       <footer class="footer">
         <button type="button" class="model-chip" id="model-chip" title="点击修改 API 与模型配置">
           <span class="model-dot"></span>
-          <span class="model-name" id="model-label">deepseek-flash</span>
+          <span class="model-name" id="model-label">未配置模型</span>
         </button>
         <span class="progress-text" id="status-text">就绪</span>
       </footer>

@@ -46,9 +46,11 @@ export function scanSecrets(files, root) {
 export function checkRelease(root = projectRoot) {
   const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
   const pkg = readJson('package.json');
+  const lock = readJson('package-lock.json');
   const sourceManifest = readJson('public/manifest.json');
   const manifest = readJson('dist/manifest.json');
   if (pkg.version !== manifest.version || JSON.stringify(sourceManifest) !== JSON.stringify(manifest)) throw new Error('Source, package and built manifest versions/configuration must match');
+  if (lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version) throw new Error('Lockfile versions must match package version');
   if (pkg.license !== 'MIT') throw new Error('Expected the selected MIT license');
   if (process.env.RELEASE_TAG && process.env.RELEASE_TAG !== `v${pkg.version}`) throw new Error('Release tag must match package and manifest version');
   if (!/^\d+\.\d+\.\d+$/.test(pkg.version)) throw new Error('Use a three-part Chrome-compatible release version');

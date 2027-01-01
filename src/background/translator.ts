@@ -1,6 +1,7 @@
-import { buildCacheKey } from '@shared/hash';
+import { buildCacheKey, hashString } from '@shared/hash';
 import type {
   ExtensionSettings,
+  SubtitleContext,
   TranslateItemInput,
   TranslateItemResult,
 } from '@shared/types';
@@ -11,9 +12,7 @@ import {
   translateSingleText,
 } from './providers';
 
-interface PendingItem {
-  id: string;
-  text: string;
+interface PendingItem extends TranslateItemInput {
   cacheKey: string;
   resolve: (translation: string) => void;
   reject: (error: string) => void;
@@ -43,16 +42,28 @@ class GlobalConcurrencyLimiter {
     }
   }
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
+  async run<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
+    signal.throwIfAborted();
     if (this.activeCount < this.limit) {
       this.activeCount++;
     } else {
-      await new Promise<void>((resolve) => {
-        this.queue.push(resolve);
+      await new Promise<void>((resolve, reject) => {
+        const start = () => {
+          signal.removeEventListener('abort', cancel);
+          resolve();
+        };
+        const cancel = () => {
+          const index = this.queue.indexOf(start);
+          if (index >= 0) this.queue.splice(index, 1);
+          reject(signal.reason);
+        };
+        this.queue.push(start);
+        signal.addEventListener('abort', cancel, { once: true });
       });
     }
 
     try {
+      signal.throwIfAborted();
       return await task();
     } finally {
       this.activeCount--;
@@ -66,8 +77,32 @@ class GlobalConcurrencyLimiter {
   }
 }
 
+// Several tabs can share a network batch via any of its cache keys. Only
+// release its provider slot when the last interested caller cancels.
+class TranslationJob {
+  private controller = new AbortController();
+  private consumers = new Set<AbortSignal | undefined>();
+  readonly signal = this.controller.signal;
+
+  retain(consumer?: AbortSignal) {
+    if (consumer?.aborted || this.consumers.has(consumer)) return;
+    this.consumers.add(consumer);
+    consumer?.addEventListener('abort', this.release, { once: true });
+  }
+
+  private release = (event: Event) => {
+    this.consumers.delete(event.target as AbortSignal);
+    if (!this.consumers.size) this.controller.abort();
+  };
+
+  dispose() {
+    for (const consumer of this.consumers) consumer?.removeEventListener('abort', this.release);
+    this.consumers.clear();
+  }
+}
+
 const globalLimiter = new GlobalConcurrencyLimiter();
-const inFlightByCacheKey = new Map<string, Promise<string>>();
+const inFlightByCacheKey = new Map<string, { promise: Promise<string>; job: TranslationJob }>();
 
 export function resetTranslatorStateForTests(): void {
   inFlightByCacheKey.clear();
@@ -141,16 +176,17 @@ export function chunkItems(
   let currentChars = 0;
 
   for (const item of items) {
+    const size = item.text.length + (item.context?.before?.length ?? 0) + (item.context?.after?.length ?? 0);
     if (
       current.length > 0 &&
-      (current.length >= safeMaxItems || currentChars + item.text.length > safeMaxChars)
+      (current.length >= safeMaxItems || currentChars + size > safeMaxChars)
     ) {
       chunks.push(current);
       current = [];
       currentChars = 0;
     }
     current.push(item);
-    currentChars += item.text.length;
+    currentChars += size;
   }
 
   if (current.length > 0) {
@@ -161,14 +197,16 @@ export function chunkItems(
 
 async function translateSingleComplete(
   text: string,
-  settings: ExtensionSettings
+  settings: ExtensionSettings,
+  signal: AbortSignal,
+  context?: SubtitleContext
 ): Promise<string> {
   const parts = splitOversizedText(text, settings.batchMaxChars);
   const translatedParts: string[] = [];
 
   for (const part of parts) {
-    const resp = await globalLimiter.run(() =>
-      translateSingleText(part, settings)
+    const resp = await globalLimiter.run(signal, () =>
+      translateSingleText(part, settings, context, signal)
     );
     if (resp.truncated) {
       throw new Error('译文输出被模型截断，已保留原文（请重试或减小单批段落数）');
@@ -181,17 +219,20 @@ async function translateSingleComplete(
 
 export async function translateItems(
   items: TranslateItemInput[],
-  settings: ExtensionSettings
+  settings: ExtensionSettings,
+  consumer?: AbortSignal
 ): Promise<TranslateItemResult[]> {
   globalLimiter.setLimit(settings.concurrency);
 
+  const job = new TranslationJob();
+  job.retain(consumer);
   const results: TranslateItemResult[] = items.map((item) => ({ id: item.id }));
   const newPending: PendingItem[] = [];
   const waiters: Array<Promise<void>> = [];
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const cacheKey = buildCacheKey(
+    let cacheKey = buildCacheKey(
       item.text,
       settings.targetLang,
       settings.apiFormat,
@@ -199,8 +240,19 @@ export async function translateItems(
       settings.customPrompt,
       settings.baseUrl
     );
+    // A short phrase can change meaning with its neighbors. Use exactly the
+    // same identity for persistent caching and in-flight deduplication.
+    let context = item.context;
+    if (context) {
+      const room = Math.max(200, settings.batchMaxChars) - item.text.length;
+      const before = context.before && context.before.length <= room ? context.before : undefined;
+      const after = context.after && context.after.length <= room - (before?.length ?? 0) ? context.after : undefined;
+      context = before || after ? { before, after } : undefined;
+      if (context) cacheKey += ':asr2:' + hashString(JSON.stringify([before, after]));
+    }
 
     const cached = await translationCache.get(cacheKey);
+    if (consumer?.aborted) break;
     if (cached !== undefined) {
       results[i] = { id: item.id, translation: cached, fromCache: true };
       continue;
@@ -208,10 +260,11 @@ export async function translateItems(
 
     // Deduplicate against already in-flight requests across all messages & tabs
     const existingInFlight = inFlightByCacheKey.get(cacheKey);
-    if (existingInFlight) {
+    if (existingInFlight && !existingInFlight.job.signal.aborted) {
+      existingInFlight.job.retain(consumer);
       const idx = i;
       waiters.push(
-        existingInFlight.then(
+        existingInFlight.promise.then(
           (translation) => {
             results[idx] = { id: item.id, translation };
           },
@@ -233,7 +286,12 @@ export async function translateItems(
       rejectItem = (errorMsg) => reject(new Error(errorMsg));
     });
 
-    inFlightByCacheKey.set(cacheKey, itemPromise);
+    const entry = { promise: itemPromise, job };
+    inFlightByCacheKey.set(cacheKey, entry);
+    const forget = () => {
+      // A rewind can start the same key again before the aborted fetch settles.
+      if (inFlightByCacheKey.get(cacheKey) === entry) inFlightByCacheKey.delete(cacheKey);
+    };
     const idx = i;
     waiters.push(
       itemPromise.then(
@@ -252,24 +310,21 @@ export async function translateItems(
     newPending.push({
       id: item.id,
       text: item.text,
+      context,
       cacheKey,
       resolve: (translation) => {
-        inFlightByCacheKey.delete(cacheKey);
+        forget();
         resolveItem(translation);
       },
       reject: (error) => {
-        inFlightByCacheKey.delete(cacheKey);
+        forget();
         rejectItem(error);
       },
     });
   }
 
-  if (newPending.length === 0) {
-    await Promise.all(waiters);
-    return results;
-  }
-
   const settleSuccess = async (item: PendingItem, translation: string) => {
+    job.signal.throwIfAborted();
     if (translation) {
       await translationCache.set(item.cacheKey, translation);
     }
@@ -278,7 +333,7 @@ export async function translateItems(
 
   const runSingle = async (item: PendingItem) => {
     try {
-      const translation = await translateSingleComplete(item.text, settings);
+      const translation = await translateSingleComplete(item.text, settings, job.signal, item.context);
       await settleSuccess(item, translation);
     } catch (err) {
       item.reject(err instanceof Error ? err.message : String(err));
@@ -306,10 +361,12 @@ export async function translateItems(
       }
 
       try {
-        const { translations, missingIndices, truncated } = await globalLimiter.run(() =>
+        const { translations, missingIndices, truncated } = await globalLimiter.run(job.signal, () =>
           translateBatchTexts(
             chunk.map((c) => c.text),
-            settings
+            settings,
+            chunk.map(c => c.context),
+            job.signal
           )
         );
 
@@ -348,6 +405,8 @@ export async function translateItems(
     }),
   ];
 
-  await Promise.all([...executionPromises, ...waiters]);
+  await Promise.all(executionPromises);
+  job.dispose();
+  await Promise.all(waiters);
   return results;
 }

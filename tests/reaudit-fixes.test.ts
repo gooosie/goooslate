@@ -148,12 +148,11 @@ describe('Re-audit Suite 3: R3 append target-only, R12 clipping unclamp & R14 ex
       toPublicSettings({ ...DEFAULT_SETTINGS, apiKey: 'sk-test' })
     );
     translator.start('target-only');
-    await new Promise((r) => setTimeout(r, 150));
 
     const p = document.getElementById('p-append')!;
     const span = document.getElementById('inner-span')!;
+    await vi.waitFor(() => expect(p.getAttribute('data-goooslate-translated')).toBe('done'));
     expect(p.getAttribute('data-goooslate-source')).toBe('append');
-    expect(p.getAttribute('data-goooslate-translated')).toBe('done');
 
     // Simulate stylesheet hiding direct children of append source under target-only
     const origGetComputedStyle = window.getComputedStyle.bind(window);
@@ -174,11 +173,11 @@ describe('Re-audit Suite 3: R3 append target-only, R12 clipping unclamp & R14 ex
     });
 
     span.textContent = 'Updated inline English text in target-only!';
-    await new Promise((r) => setTimeout(r, 360));
-
-    expect(p.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:Updated inline English text in target-only!'
-    );
+    await vi.waitFor(() => {
+      expect(p.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:Updated inline English text in target-only!'
+      );
+    }, { timeout: 3000 });
     expect(sendMessageMock).toHaveBeenCalledTimes(2);
 
     translator.stop(true);
@@ -266,15 +265,14 @@ describe('Re-audit Suite 4: R4 untracked updates, R5 pause/resume text diff, R9 
     reused.firstChild!.nodeValue = 'Reused virtual node now holds English prose.';
     const empty = document.getElementById('empty')!;
     empty.appendChild(document.createTextNode('Hydrated pure text node inside empty container.'));
-
-    await new Promise((r) => setTimeout(r, 420));
-
-    expect(reused.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:Reused virtual node now holds English prose.'
-    );
-    expect(empty.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:Hydrated pure text node inside empty container.'
-    );
+    await vi.waitFor(() => {
+      expect(reused.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:Reused virtual node now holds English prose.'
+      );
+      expect(empty.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:Hydrated pure text node inside empty container.'
+      );
+    }, { timeout: 3000 });
     translator.stop(true);
   });
 
@@ -364,19 +362,20 @@ describe('Re-audit Suite 4: R4 untracked updates, R5 pause/resume text diff, R9 
       toPublicSettings({ ...DEFAULT_SETTINGS, apiKey: 'sk-test' })
     );
     translator.start();
-    await new Promise((r) => setTimeout(r, 140));
-    expect(shadow.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:Initial shadow DOM paragraph text.'
-    );
+    await vi.waitFor(() => {
+      expect(shadow.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:Initial shadow DOM paragraph text.'
+      );
+    });
 
     // Update text inside ShadowRoot without touching Light DOM
     const sp = shadow.getElementById('sp')!;
     sp.firstChild!.nodeValue = 'Updated shadow DOM paragraph text!';
-    await new Promise((r) => setTimeout(r, 380));
-
-    expect(shadow.querySelector('goooslate-translation')?.textContent).toBe(
-      '译:Updated shadow DOM paragraph text!'
-    );
+    await vi.waitFor(() => {
+      expect(shadow.querySelector('goooslate-translation')?.textContent).toBe(
+        '译:Updated shadow DOM paragraph text!'
+      );
+    }, { timeout: 3000 });
     expect(sendMessageMock).toHaveBeenCalledTimes(2);
 
     translator.stop(true);

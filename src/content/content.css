@@ -142,3 +142,84 @@ html[data-goooslate-theme='underline'] goooslate-translation.goooslate-block[dat
 html[data-goooslate-theme='plain'] goooslate-translation.goooslate-block[data-state='done'] {
   opacity: 1;
 }
+
+/* Keep subtitles inside the player, including in fullscreen. */
+#movie_player[data-goooslate-captions] .ytp-caption-window-container,
+#movie_player[data-goooslate-captions] .caption-window {
+  visibility: hidden !important;
+}
+
+#movie_player > .goooslate-captions {
+  position: absolute;
+  z-index: 40;
+  left: 6%;
+  right: 6%;
+  bottom: clamp(62px, 11%, 94px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  container-type: inline-size;
+  transition: bottom 0.18s ease;
+}
+
+#movie_player > .goooslate-captions[hidden] {
+  display: none;
+}
+
+#movie_player.ytp-autohide > .goooslate-captions {
+  bottom: clamp(16px, 4.5%, 44px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #movie_player > .goooslate-captions {
+    transition: none;
+  }
+}
+
+#movie_player > .goooslate-captions > .goooslate-caption-line {
+  max-width: min(100%, 78ch);
+  text-align: center;
+  line-height: 1.38;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  overflow-wrap: break-word;
+  word-break: auto-phrase;
+  text-wrap: balance;
+  box-sizing: border-box;
+}
+
+#movie_player > .goooslate-captions > .goooslate-caption-line[hidden] {
+  display: none;
+}
+
+#movie_player > .goooslate-captions > .goooslate-caption-line > span {
+  display: inline;
+  background: rgb(0 0 0 / 78%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+  padding: 0.06em 0.34em 0.1em;
+  border-radius: 0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+#movie_player > .goooslate-captions > .goooslate-caption-target {
+  max-width: min(100%, 76ch);
+  font-size: 17px;
+  font-size: clamp(12.5px, 1.65cqw, 24.5px);
+  font-weight: 500;
+  color: #ffffff;
+}
+
+#movie_player > .goooslate-captions > .goooslate-caption-source {
+  max-width: min(100%, 84ch);
+  font-size: 16px;
+  font-size: clamp(12px, 1.55cqw, 23px);
+  font-weight: 400;
+  color: rgb(255 255 255 / 86%);
+}
+
+#movie_player > .goooslate-captions > .goooslate-caption-line[data-state='pending'] > span,
+#movie_player > .goooslate-captions > .goooslate-caption-line[data-state='error'] > span {
+  color: rgb(255 255 255 / 80%);
+}

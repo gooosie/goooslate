@@ -1,30 +1,36 @@
 import type { ExtensionSettings, SiteRule } from './types';
 
+const X_TEXT_BLOCKS = [
+  '[data-testid="tweetText"]',
+  '[data-testid="UserDescription"]',
+  // Feed, detail and quoted posts share a text container. X omits lang
+  // when showing its own translation, but keeps the post typography.
+  'article div[dir="auto"].whitespace-pre-wrap:is([lang], .letterforms-chirp)',
+  'main [class*="--profile-avatar-size:"] > div[dir="auto"].whitespace-pre-wrap',
+];
+
 export const BUILTIN_SITE_RULES: SiteRule[] = [
   {
     name: 'X / Twitter',
     matches: ['x.com', 'twitter.com'],
     selectors: [
-      '[data-testid="tweetText"]',
-      '[data-testid="UserDescription"]',
+      ...X_TEXT_BLOCKS,
       '[data-testid="card.layoutSmall.detail"] > div:first-child',
       '[data-testid="card.layoutLarge.detail"] > div:first-child',
       '[data-testid="twitterArticleRichTextView"]',
       '[data-testid="longformRichTextComponent"]',
     ],
-    atomicBlockSelectors: [
-      '[data-testid="tweetText"]',
-      '[data-testid="UserDescription"]',
-    ],
+    atomicBlockSelectors: X_TEXT_BLOCKS,
     excludeSelectors: [
       '[data-testid="User-Name"]',
       'nav',
       'header',
       '[data-testid="sidebarColumn"] [data-testid="trend"]',
       '[role="button"]',
+      '[role="textbox"]',
       'time',
     ],
-    // Insert as sibling right after tweetText so React's internal children reconciler never breaks
+    // Leave React's text and expansion controls intact.
     insertMode: 'after',
     minLength: 2,
     multilingual: true,
@@ -37,8 +43,10 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
       '.comment-body',
       '.js-issue-title',
       '.gh-header-title .markdown-title',
-      '[data-testid="issue-body"]',
+      '[data-testid="issue-title"]',
+      '[data-testid="issue-listitem-title-link"]',
     ],
+    backupSelectors: ['[data-testid="issue-body"]', 'main h3 a[href*="/issues/"]'],
     excludeSelectors: [
       'pre',
       'code',
@@ -46,6 +54,9 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
       '.blob-code',
       '.file-header',
       '.js-file-line-container',
+      'form',
+      '[role="menu"]',
+      '[role="toolbar"]',
       'nav',
       'header',
       'footer',
@@ -74,7 +85,7 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
     name: 'Hacker News',
     matches: ['news.ycombinator.com'],
     selectors: ['.titleline > a', '.commtext', '.toptext'],
-    atomicBlockSelectors: ['.titleline > a'],
+    atomicBlockSelectors: ['.titleline > a', '.commtext', '.toptext'],
     excludeSelectors: ['pre', 'code', '.reply', '.sitebit'],
     insertMode: 'after',
     minLength: 3,
@@ -89,13 +100,24 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
       '#content-text',
       '#post-text',
     ],
+    backupSelectors: [
+      '#description-inline-expander yt-attributed-string',
+      'yt-lockup-view-model h3',
+    ],
+    watchExpansion: '#description-inline-expander',
     atomicBlockSelectors: [
       'ytd-watch-metadata h1 yt-formatted-string',
       '#video-title',
       '#content-text',
       '#post-text',
+      'yt-lockup-view-model h3',
     ],
     excludeSelectors: [
+      '#movie_player',
+      'ytd-transcript-renderer',
+      'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]',
+      'transcript-segment-view-model',
+      'ytd-transcript-segment-renderer',
       '#channel-name',
       'ytd-channel-name',
       '#metadata-line',
@@ -117,6 +139,7 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
       'askubuntu.com',
     ],
     selectors: ['#question-header h1 a', '.s-prose', '.comment-copy'],
+    backupSelectors: ['.s-post-summary--content-title a', '.s-post-summary--content-excerpt'],
     atomicBlockSelectors: ['#question-header h1 a', '.comment-copy'],
     excludeSelectors: [
       'pre',
@@ -158,7 +181,18 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
   {
     name: 'arXiv',
     matches: ['arxiv.org'],
-    selectors: ['h1.title', 'blockquote.abstract', '.list-title', '.list-comments'],
+    selectors: [
+      'h1.title',
+      'blockquote.abstract',
+      '.list-title',
+      '.list-comments',
+      // LaTeXML full papers (/html/...) use a separate layout from /abs/ and /list/.
+      '.ltx_document :is(.ltx_title, .ltx_p, .ltx_caption)',
+      'li.arxiv-result p.title',
+      'li.arxiv-result p.abstract',
+    ],
+    backupSelectors: ['li.arxiv-result .abstract-short', 'li.arxiv-result .abstract-full'],
+    watchExpansion: 'li.arxiv-result .abstract',
     atomicBlockSelectors: ['h1.title', 'blockquote.abstract'],
     excludeSelectors: [
       '.descriptor',
@@ -166,6 +200,18 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
       '.dateline',
       '.metatable',
       '.submission-history',
+      'li.arxiv-result .list-title',
+      'li.arxiv-result .abstract a.is-size-7',
+      'li.arxiv-result .authors',
+      '.ltx_authors',
+      '.ltx_bibliography',
+      '.ltx_listing',
+      '.ltx_equation',
+      '.ltx_equationgroup',
+      'math[display="block"]',
+      // Inline MathML repeats the rendered variables in hidden TeX annotations.
+      'math annotation',
+      'math annotation-xml',
       'nav',
       'header',
       'footer',
@@ -207,9 +253,13 @@ export const BUILTIN_SITE_RULES: SiteRule[] = [
   {
     name: 'Telegram Web',
     matches: ['web.telegram.org'],
-    selectors: ['.translatable-message', '.message .text-content'],
-    atomicBlockSelectors: ['.translatable-message', '.message .text-content'],
-    excludeSelectors: ['pre', 'code', '.time', '.reactions'],
+    selectors: ['.translatable-message', '.message .text-content', '.Message .text-content'],
+    atomicBlockSelectors: ['.translatable-message', '.message .text-content', '.Message .text-content'],
+    excludeSelectors: [
+      'pre', 'code', '.time', '.message-time', '.MessageMeta', '.reactions', '.Reactions',
+      '.reply', '.Reply', '.reply-markup', '.embedded-message', '.replied-message',
+      '[role="textbox"]', 'form', 'nav', 'header',
+    ],
     insertMode: 'after',
     minLength: 2,
     multilingual: true,
@@ -376,15 +426,65 @@ export function parseCustomSiteRules(rawJson: string): SiteRule[] {
 
 export function matchSiteRule(
   hostname: string,
-  customRulesJson = ''
+  customRulesJson = '',
+  pathname = '/'
 ): SiteRule | null {
-  const customRules = parseCustomSiteRules(customRulesJson);
-  for (const rule of [...customRules, ...BUILTIN_SITE_RULES]) {
-    if (rule.matches.some((pattern) => hostnameMatches(hostname, pattern))) {
-      return rule;
+  const host = hostname.trim().toLowerCase();
+  const matches = (rule: SiteRule) => rule.matches.some(pattern => hostnameMatches(host, pattern));
+  const custom = parseCustomSiteRules(customRulesJson).find(matches);
+  if (custom) return custom;
+  const rule = BUILTIN_SITE_RULES.find(matches);
+  if (!rule) return null;
+
+  // Public reading pages get a second, tightly scoped set of prose selectors.
+  // Never inherit these from a parent domain or supply them to custom rules.
+  const prose = ':is(h1, h2, h3, h4, p, blockquote, figcaption)';
+  const reading = (base: SiteRule, root: string): SiteRule => ({
+    ...base,
+    fallbackSelectors: [`${root} ${prose}`],
+    excludeSelectors: [
+      ...(base.excludeSelectors ?? []),
+      'aside', 'form', 'nav', 'footer', '[role="navigation"]', '[role="dialog"]',
+      '[role="textbox"]', '[aria-busy="true"]', 'pre', 'code',
+    ],
+  });
+  if (rule.name === 'Google Search') {
+    const searchHost = rule.matches.some(base => host === base || host === `www.${base}`);
+    if (searchHost && /^\/(?:search|webhp)?\/?$/.test(pathname)) return rule;
+    if (host === 'support.google.com' && /^\/[^/]+\/answer\/\d+/.test(pathname)) {
+      return reading({
+        name: 'Google 帮助', matches: [host], minLength: 3,
+        selectors: ['article h1', 'article .article-content-container'],
+        excludeSelectors: ['.feedback', '.user-feedback', '[role="complementary"]'],
+        watchExpansion: 'article .article-content-container',
+      }, 'article');
     }
+    if (host === 'developers.google.com' && /\/docs(?:\/|$)/.test(pathname)) {
+      return reading({
+        name: 'Google 开发文档', matches: [host], minLength: 3,
+        selectors: ['article h1', 'article .devsite-article-body :is(h2, h3, h4, p, li, dt, dd, blockquote, figcaption, td)'],
+        atomicBlockSelectors: ['article h1'],
+        insertMode: 'append',
+        excludeSelectors: ['devsite-feedback', 'devsite-code', 'devsite-toc'],
+      }, 'main article');
+    }
+    // A null rule would turn accounts, private documents and chats into generic pages.
+    return { name: 'Google · 受限', matches: [host], selectors: [], restricted: true };
   }
-  return null;
+  if (host === 'docs.github.com') {
+    return reading({
+      ...rule,
+      selectors: ['main h1', 'main #article-intro', 'main .article-intro', 'main .markdown-body'],
+      backupSelectors: ['main #article-contents'],
+    }, 'main article');
+  }
+  if ((host === 'arxiv.org' || host === 'www.arxiv.org') && pathname.startsWith('/html/')) {
+    return reading(rule, 'article');
+  }
+  if (rule.name === 'Wikipedia' && /^\/wiki\/[^/:]+$/.test(pathname)) {
+    return reading(rule, '#mw-content-text');
+  }
+  return rule;
 }
 
 export function isLoopbackBaseUrl(rawUrl: string): boolean {
